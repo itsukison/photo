@@ -45,9 +45,6 @@ const MEETING_POINTS: Record<string, { text: string; url: string }> = {
   shinjuku: { text: 'Cat Board (The Giant 3D Cat)\nRight below the cat board building', url: 'https://maps.app.goo.gl/tBoZTDDmpkzKypaeA' },
 };
 
-const POSING_REPLY = 'For posing, just ask your photographer for guidance when they contact you. They’ll be happy to help!';
-const OUTFIT_REPLY = 'For outfits, try to avoid white and go for a mix of colors. Accessories like sunglasses can make your look even more stylish, so feel free to bring plenty 😊';
-
 export function escapeEmailHtml(value: unknown): string {
   return String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#039;');
 }
@@ -63,8 +60,8 @@ export function confirmationIneligibility(booking: ConfirmationBooking, payment:
   if (!/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(booking.client_email)) return 'invalid-recipient';
   if (payment.billingEmail && payment.billingEmail.trim().toLowerCase() !== booking.client_email.trim().toLowerCase()) return 'payment-email-mismatch';
   if (!MEETING_POINTS[booking.locationName.trim().toLowerCase()]) return 'meeting-point-needs-review';
-  const questions = booking.requests.flatMap(note => note.split(/(?<=[?.!])\s+|\n/)).filter(note => /\?|\b(?:can you|could you|would you|is it possible|how much|when will|do you|are you)\b/i.test(note));
-  if (questions.some(question => !/\b(?:pose|poses|posing|outfits?|clothes|clothing|what to wear)\b/i.test(question))) return 'customer-question-needs-review';
+  // Requests are acknowledged verbatim, including questions. Their wording must
+  // never delay an otherwise valid paid booking or generate an automatic answer.
   if (!booking.sessionName || !Number.isInteger(booking.group_size) || booking.group_size < 1 || !Number.isInteger(booking.start_minutes) || !Number.isInteger(booking.end_minutes) || booking.start_minutes < 0 || booking.end_minutes > 1440 || booking.end_minutes <= booking.start_minutes) return 'invalid-session-details';
   const shootStart = Date.parse(`${booking.date}T00:00:00+09:00`) + booking.start_minutes * 60_000;
   if (!Number.isFinite(shootStart) || shootStart <= now) return 'session-not-in-future';
@@ -83,12 +80,8 @@ export function renderBookingConfirmation(booking: ConfirmationBooking): EmailCo
   const time = `${clock(booking.start_minutes)} – ${clock(booking.end_minutes)} (${booking.end_minutes - booking.start_minutes}min)`;
   const guests = `${booking.group_size} ${booking.group_size === 1 ? 'person' : 'people'}`;
   const requests = booking.requests.map(request => request.trim()).filter(Boolean);
-  const notes = requests.join('\n');
-  const replies: string[] = [];
-  if (/\b(?:pos(?:e|es|ing))\b/i.test(notes) && /\b(?:help|guidance|ideas?|need|suggestions?|please)\b/i.test(notes) && !/\b(?:no|don't need|do not need)\s+(?:help (?:with )?)?posing/i.test(notes)) replies.push(POSING_REPLY);
-  if (/\b(?:outfits?|clothes|clothing|what to wear)\b/i.test(notes) && /\b(?:suggestions?|recommend|advice|ideas?|what|help|please)\b/i.test(notes)) replies.push(OUTFIT_REPLY);
   const addonsText = booking.addons.length ? `\n\nWe have also confirmed your add-ons:\n${booking.addons.map(addon => `✅ ${addon}`).join('\n')}` : '';
-  const requestsText = requests.length ? `\n\nWe have noted your requests:\n${requests.map(request => `• ${request}`).join('\n')}${replies.length ? `\n\n${replies.join('\n\n')}` : ''}` : '';
+  const requestsText = requests.length ? `\n\nWe have noted your requests:\n${requests.map(request => `• ${request}`).join('\n')}` : '';
   const coordination = 'We will contact you via WhatsApp 1–2 days before the session for final coordination and easier communication with your photographer on the day of the shoot.';
   const notifications = 'Please make sure your WhatsApp notifications are enabled and that you are reachable there, as all last-minute updates and meeting coordination on the day of the shoot will be handled through WhatsApp.';
   const questions = 'If you have any questions or expect to be late, feel free to reply anytime.';
@@ -106,7 +99,7 @@ export function renderBookingConfirmation(booking: ConfirmationBooking): EmailCo
 <p>📅 <strong>${e(date)}</strong><br>🕣 <strong>${e(time)}</strong><br>👥 <strong>Number of Guests:</strong> ${e(guests)}</p>
 <p>📍 <strong>Meeting Point (${e(booking.locationName)}):</strong><br>${e(meeting.text).replaceAll('\n', '<br>')}<br><a href="${e(meeting.url)}">${e(meeting.url)}</a></p>
 ${booking.addons.length ? `<p>We have also confirmed your add-ons:</p><p>${booking.addons.map(addon => `✅ ${e(addon)}`).join('<br>')}</p>` : ''}
-${requests.length ? `<p>We have noted your requests:</p><p>${requests.map(request => `• ${e(request).replaceAll('\n', '<br>')}`).join('<br>')}</p>${replies.map(reply => `<p>${e(reply)}</p>`).join('')}` : ''}
+${requests.length ? `<p>We have noted your requests:</p><p>${requests.map(request => `• ${e(request).replaceAll('\n', '<br>')}`).join('<br>')}</p>` : ''}
 <p>We will contact you via <strong>WhatsApp 1–2 days before the session</strong> for final coordination and easier communication with your photographer on the day of the shoot.</p>
 <p>Please make sure your WhatsApp <strong>notifications are enabled</strong> and that you are reachable there, as all last-minute updates and meeting coordination on the day of the shoot will be handled through WhatsApp.</p>
 <p>${e(questions)}</p><p>${e(closing)}</p>

@@ -17,16 +17,17 @@ test('only a later, matching, paid booking is eligible', () => {
   for (const patch of [{created:1795315970},{created:1795315969},{kind:'reschedule_fee'},{bookingId:'another'},{reference:'other'},{id:'pi_other'},{status:'processing'},{paid:false},{refunded:true},{disputed:true},{amountReceived:26900},{currency:'jpy'},{billingEmail:'another@example.com'}]) {
     assert.ok(confirmationIneligibility(booking, {...payment,...patch}, now), JSON.stringify(patch));
   }
-  for (const patch of [{reference:'SHN-BD06CAA6'}, {payment_status:'refunded'}, {status:'cancelled'}, {status:'expired'}, {locationName:'Unknown'}, {client_email:'invalid'}, {group_size:0}, {date:'2026-11-21'}, {end_minutes:1230}]) {
+  for (const patch of [{reference:'SHN-BD06CAA6'}, {payment_status:'refunded'}, {status:'cancelled'}, {status:'completed'}, {status:'expired'}, {locationName:'Unknown'}, {client_email:'invalid'}, {group_size:0}, {date:'2026-11-21'}, {end_minutes:1230}]) {
     assert.ok(confirmationIneligibility({...booking,...patch}, payment, now), JSON.stringify(patch));
   }
 });
 
-test('verified Checkout discounts are accepted and unrelated questions are held', () => {
+test('verified Checkout discounts are accepted and questions do not delay confirmation', () => {
   assert.equal(confirmationIneligibility(booking,{...payment,amountReceived:24000,amountExpected:24000,amountBeforeDiscount:27000},now),null);
   assert.ok(confirmationIneligibility(booking,{...payment,amountReceived:24000,amountExpected:24000,amountBeforeDiscount:28000},now));
   assert.equal(confirmationIneligibility({...booking,requests:['Can you help us with posing?', 'What outfits should we wear?']},payment,now),null);
-  assert.equal(confirmationIneligibility({...booking,requests:['When will all edited photos be delivered?']},payment,now),'customer-question-needs-review');
+  assert.equal(confirmationIneligibility({...booking,requests:['When will all edited photos be delivered?']},payment,now),null);
+  assert.equal(confirmationIneligibility({...booking,requests:['Make my face not look so fat?']},payment,now),null);
 });
 
 test('customer template matches the approved typography, details and optional sections', () => {
@@ -42,14 +43,28 @@ test('customer template matches the approved typography, details and optional se
   assert.doesNotMatch(plain.html, /<table|border-radius|font-size:16px/);
   const noted = renderBookingConfirmation({...booking, addons:['Skin & Face Retouch'], requests:['Pose ideas for me, my boyfriend, and my mom.', 'Outfit suggestions in advance.', '<script>bad</script>']});
   assert.match(noted.text, /✅ Skin & Face Retouch/);
-  assert.ok(noted.text.indexOf('• Outfit suggestions') < noted.text.indexOf('For posing,'));
-  assert.ok(noted.text.indexOf('• <script>') < noted.text.indexOf('For outfits,'));
+  assert.match(noted.text, /We have noted your requests:\n• Pose ideas/);
+  assert.match(noted.text, /• Outfit suggestions in advance\./);
+  assert.doesNotMatch(noted.text, /For posing,|For outfits,|avoid white|sunglasses|They’ll be happy to help/);
   assert.match(noted.html, /&lt;script&gt;bad&lt;\/script&gt;/);
   assert.doesNotMatch(noted.html, /<script>/);
   const shinjuku=renderBookingConfirmation({...booking,locationName:'Shinjuku',group_size:1});
   assert.match(shinjuku.text,/1 person/);
   assert.match(shinjuku.text,/Right below the cat board building/);
   assert.doesNotMatch(shinjuku.text,/Hachiko/);
+});
+
+test('request questions are only acknowledged, with no added answers or special delivery hold', () => {
+  const requests=['Make my face not look so fat?', 'Can you help with posing?', 'What outfits should we wear?', 'When will all edited photos be delivered?'];
+  const b={...booking,requests,addons:['Skin & Face Retouch']};
+  assert.equal(confirmationIneligibility(b,payment,now),null);
+  const content=renderBookingConfirmation(b);
+  const requestSection=content.text.split('We have noted your requests:\n')[1].split('\n\nWe will contact you via')[0];
+  assert.equal(requestSection,requests.map(request=>'• '+request).join('\n'));
+  for(const reply of ['For posing,','For outfits,','avoid white','sunglasses','They’ll be happy to help']) assert.ok(!content.html.includes(reply));
+  assert.match(content.html,/We have noted your requests:/);
+  assert.match(content.text,/✅ Skin & Face Retouch/);
+  assert.match(content.text,/Looking forward to meeting you and creating amazing photos together!/);
 });
 
 test('different bookings stay separate even for the same customer and identical message bodies', () => {
