@@ -7,8 +7,10 @@ import type Stripe from 'stripe';
 import { stripe, STRIPE_WEBHOOK_SECRET } from '@/lib/stripe';
 import { getAnonSupabase } from '@/lib/supabase-server';
 import { sendBookingNotifications } from '@/lib/booking-email';
+import { notifyRefundsForCharge, sendRefundNotification } from '@/lib/refund-email';
 
 export const runtime = 'nodejs';
+export const maxDuration = 60;
 
 // Stripe requires the raw request body for signature verification. The app
 // router provides req.text() which preserves the raw payload.
@@ -41,16 +43,23 @@ export async function POST(req: NextRequest) {
     console.error('[webhook] record_stripe_event failed', recordErr.message);
     return NextResponse.json({ error: 'event record failed' }, { status: 500 });
   }
-  if (inserted === false) {
-    // A previous attempt may have completed payment but failed to deliver an
-    // email. Re-run the idempotent notification service on duplicate events.
-    if ((event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') && event.data.object.payment_status === 'paid' && event.data.object.metadata?.kind !== 'reschedule_fee') {
-      await notifyForSession(event.data.object);
-    }
-    return NextResponse.json({ received: true, duplicate: true });
-  }
-
   try {
+    if (inserted === false) {
+      // A previous attempt may have completed payment but failed to deliver an
+      // email. Re-run the idempotent notification service on duplicate events.
+      if ((event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') && event.data.object.payment_status === 'paid' && event.data.object.metadata?.kind !== 'reschedule_fee') {
+        await notifyForSession(event.data.object);
+      }
+      if (event.type === 'charge.refunded') {
+        await handleChargeRefunded(event.data.object);
+        await notifyRefundsForCharge(event.data.object.id, event.id);
+      }
+      if (event.type === 'refund.created' || event.type === 'refund.updated') {
+        await sendRefundNotification(event.data.object.id, event.id);
+      }
+      return NextResponse.json({ received: true, duplicate: true });
+    }
+
     switch (event.type) {
       case 'checkout.session.completed':
       case 'checkout.session.async_payment_succeeded': {
@@ -67,6 +76,12 @@ export async function POST(req: NextRequest) {
       }
       case 'charge.refunded': {
         await handleChargeRefunded(event.data.object);
+        await notifyRefundsForCharge(event.data.object.id, event.id);
+        break;
+      }
+      case 'refund.created':
+      case 'refund.updated': {
+        await sendRefundNotification(event.data.object.id, event.id);
         break;
       }
       case 'charge.dispute.created': {
@@ -182,7 +197,7 @@ async function handleChargeRefunded(charge: Stripe.Charge) {
     return;
   }
   const booking = rows[0];
-  const totalCents = (booking.total_price as number) * 100;
+  const totalCents = charge.amount_captured;
   const paymentStatus = refundTotal >= totalCents ? 'refunded' : refundTotal > 0 ? 'partially_refunded' : 'paid';
   const { error: updErr } = await supabase
     .from('bookings')
