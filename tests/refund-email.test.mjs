@@ -159,3 +159,21 @@ test('read-only preview never sends or claims; a conflicting booking or missing 
     assert.equal(invalid.sends.length, 0); assert.equal(invalid.writes.length, 0);
   }
 });
+
+test('health requires authorization and a real JSON ledger read, including an empty existing table', async () => {
+  for (const exists of [false, true]) {
+    let reads = 0;
+    const health = load('../app/api/internal/refund-email/health/route.ts', {
+      'next/server': { NextResponse: { json: (body, options = {}) => ({ body, status: options.status ?? 200 }) } },
+      '@/lib/supabase-server': { getAdminSupabase: () => ({ from: () => ({ select: () => ({ limit: async () => { reads++; return exists ? { data: [], error: null, count: 0 } : { data: null, error: { code: 'PGRST205' }, count: null }; } }) }) }) },
+      '@/lib/stripe': { stripe: { refunds: { list: async () => ({ data: [] }) }, webhookEndpoints: { retrieve: async () => ({ status: 'enabled', url: 'https://www.studio-on.org/api/webhooks/stripe', enabled_events: ['charge.refunded','refund.created','refund.updated'] }) } } },
+      '@/lib/booking-confirmation': confirmation,
+      '@/lib/refund-email': { refundEmailCutoff: () => 100, previewRefundNotification: () => { throw new Error('Not expected'); } },
+    }, { process: { env: { SUPABASE_SERVICE_ROLE_KEY: 'private-test-only', RESEND_FROM_EMAIL: 'bookings@studio-on.org' } }, Buffer });
+    assert.equal((await health.GET({ headers: new Headers() })).status, 401);
+    assert.equal(reads, 0);
+    const result = await health.GET({ headers: new Headers({ authorization: 'Bearer private-test-only' }) });
+    assert.equal(result.status, 200); assert.equal(result.body.ledgerReady, exists);
+    assert.equal(reads, 1);
+  }
+});

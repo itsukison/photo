@@ -15,7 +15,9 @@ export async function GET(request: NextRequest) {
   const supplied = Buffer.from(request.headers.get('authorization')?.replace(/^Bearer /, '') || '');
   if (!expected.length || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   try {
-    const ledger = await getAdminSupabase().from('booking_refund_email_notifications').select('id', { count: 'exact', head: true });
+    // A missing PostgREST relation may yield an empty HEAD response, so require
+    // a successful JSON select rather than treating a bodyless HEAD as proof.
+    const ledger = await getAdminSupabase().from('booking_refund_email_notifications').select('id', { count: 'exact' }).limit(1);
     const refunds = await stripe.refunds.list({ limit: 5 });
     const endpoint = await stripe.webhookEndpoints.retrieve('we_1TSApYC8gCS49EbIpU3cFmtk');
     const previews = [];
@@ -25,7 +27,7 @@ export async function GET(request: NextRequest) {
       activatedFrom: refundEmailCutoff() ? new Date(refundEmailCutoff() * 1000).toISOString() : null,
       sender: normalizeResendSender(process.env.RESEND_FROM_EMAIL), cc: ['studio.on.snap@gmail.com'],
       providerConfigured: Boolean(process.env.RESEND_API_KEY),
-      ledgerReady: !ledger.error, ledgerCount: ledger.count,
+      ledgerReady: !ledger.error && Array.isArray(ledger.data), ledgerCount: ledger.count,
       webhook: { enabled: endpoint.status === 'enabled', url: endpoint.url, events: endpoint.enabled_events },
       recentRefunds: previews,
     }, { headers: { 'Cache-Control': 'no-store' } });
