@@ -1,7 +1,6 @@
 import 'server-only';
 
-import { randomUUID } from 'node:crypto';
-import { v5 as uuidV5 } from 'uuid';
+import { createHash, randomUUID } from 'node:crypto';
 import type Stripe from 'stripe';
 import { stripe } from '@/lib/stripe';
 import { getAdminSupabase } from '@/lib/supabase-server';
@@ -9,7 +8,20 @@ import { deliverClaimedEmail, normalizeResendSender, type DeliveryClaim } from '
 import { refundIneligibility, renderRefundConfirmation, type RefundFacts } from '@/lib/refund-confirmation';
 
 const OWNER = 'studio.on.snap@gmail.com';
-const TABLE = 'booking_refund_email_notifications';
+// Existing server event journal, with a separate namespace from Stripe evt_ IDs.
+// Only opaque delivery state and a payload hash are stored, never customer data.
+const TABLE = 'processed_stripe_events';
+export const REFUND_DELIVERY_PREFIX = 'studio-on:refund-email:';
+export const REFUND_ACTIVATION_TYPE = 'studio-on.refund-email.activated.v1';
+const STATE_PREFIX = 'studio-on.refund-email.v1:';
+type DeliveryState = { s: 'sending' | 'sent' | 'failed'; t: string; n: number; p: string; v?: string; r?: string; e?: 'explicit-rejection' | 'uncertain' };
+function decodeState(value: string): DeliveryState {
+  if (!value.startsWith(STATE_PREFIX)) throw new Error('Unrecognized refund delivery record');
+  const state = JSON.parse(value.slice(STATE_PREFIX.length)) as DeliveryState;
+  if (!['sending','sent','failed'].includes(state.s) || typeof state.t !== 'string' || !Number.isSafeInteger(state.n) || state.n < 1 || !/^[a-f0-9]{64}$/.test(state.p)) throw new Error('Invalid refund delivery record');
+  return state;
+}
+function encodeState(state: DeliveryState): string { return STATE_PREFIX + JSON.stringify(state); }
 const emailPattern = /^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/;
 type Booking = { id: string; reference: string; client_email: string; status: string; stripe_charge_id: string | null; stripe_payment_intent_id: string | null };
 type Prepared = { refund: Stripe.Refund; charge: Stripe.Charge; booking: Booking | null; recipient: string; payload: Record<string, unknown> };
@@ -19,9 +31,20 @@ function stripeId(value: string | { id: string } | null | undefined): string | n
   return typeof value === 'string' ? value : value?.id ?? null;
 }
 
-export function refundEmailCutoff(): number {
-  const raw = process.env.REFUND_EMAIL_START_UNIX?.trim();
-  return raw && /^\d+$/.test(raw) ? Number(raw) : 0;
+export async function refundEmailCutoff(): Promise<number> {
+  // A single immutable DB marker activates the already-deployed webhook at a
+  // precise boundary, without emailing refunds from the deployment/setup window.
+  const activationKey = process.env.REFUND_EMAIL_ACTIVATION_KEY?.trim();
+  if (!activationKey || !/^[a-f0-9]{64}$/.test(activationKey)) return 0;
+  // Keep the activation row unguessable to callers of the legacy event RPC.
+  const activationId = `${REFUND_DELIVERY_PREFIX}activation:${activationKey}`;
+  const result = await getAdminSupabase().from(TABLE).select('event_type, processed_at').eq('event_id', activationId).maybeSingle();
+  if (result.error) throw new Error('Could not read refund activation boundary');
+  if (!result.data) return 0;
+  if (result.data.event_type !== REFUND_ACTIVATION_TYPE) throw new Error('Unrecognized refund activation record');
+  const cutoff = Math.ceil(Date.parse(result.data.processed_at) / 1000);
+  if (!Number.isSafeInteger(cutoff) || cutoff <= 0) throw new Error('Invalid refund activation boundary');
+  return cutoff;
 }
 
 async function prepare(refundId: string): Promise<{ preview: RefundPreview; prepared?: Prepared }> {
@@ -29,7 +52,7 @@ async function prepare(refundId: string): Promise<{ preview: RefundPreview; prep
   // Read current Stripe state, not an old/out-of-order webhook snapshot.
   const refund = await stripe.refunds.retrieve(refundId);
   const preview: RefundPreview = { refundId, status: refund.status, reason: null };
-  const cutoff = refundEmailCutoff();
+  const cutoff = await refundEmailCutoff();
   if (!Number.isSafeInteger(cutoff) || cutoff <= 0) return { preview: { ...preview, reason: 'disabled' } };
   if (refund.created < cutoff) return { preview: { ...preview, reason: 'historical-refund' } };
   if (refund.status !== 'succeeded') return { preview: { ...preview, reason: 'refund-not-completed' } };
@@ -92,44 +115,47 @@ export async function previewRefundNotification(refundId: string): Promise<Refun
 }
 
 export async function sendRefundNotification(refundId: string, eventId: string): Promise<'sent' | 'skipped'> {
-  if (process.env.VERCEL_ENV !== 'production' || !refundEmailCutoff()) return 'skipped';
+  if (process.env.VERCEL_ENV !== 'production' || !await refundEmailCutoff()) return 'skipped';
   const { prepared } = await prepare(refundId);
   if (!prepared) return 'skipped';
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) throw new Error('Refund mail provider is not configured');
-  const { refund, charge, booking, recipient } = prepared;
+  const { refund } = prepared;
   const supabase = getAdminSupabase();
-  const id = uuidV5(`studio-on:refund-email:${refund.id}`, uuidV5.URL);
-  let payload = prepared.payload;
-  const update = async (claim: DeliveryClaim, values: Record<string, unknown>) => {
-    const result = await supabase.from(TABLE).update({ ...values, updated_at: new Date().toISOString() })
-      .eq('id', claim.id).eq('attempt_token', claim.token).eq('status', 'sending').select('id');
+  const id = REFUND_DELIVERY_PREFIX + refund.id;
+  const payload = prepared.payload;
+  const payloadHash = createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+  let claimedState: DeliveryState;
+  const update = async (claim: DeliveryClaim, values: Partial<DeliveryState>) => {
+    if (claim.token !== claimedState.t || claimedState.s !== 'sending') throw new Error('Invalid refund email claim');
+    const result = await supabase.from(TABLE).update({ event_type: encodeState({ ...claimedState, ...values }) })
+      .eq('event_id', claim.id).eq('event_type', encodeState(claimedState)).select('event_id');
     if (result.error || result.data?.length !== 1) throw new Error('Could not persist refund email outcome');
   };
   return deliverClaimedEmail({
     claim: async () => {
       const token = randomUUID();
-      const attempt = { status: 'sending', attempt_token: token, attempted_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+      const attempt: DeliveryState = { s: 'sending', t: token, n: 1, p: payloadHash, v: eventId };
       const inserted = await supabase.from(TABLE).insert({
-        id, stripe_refund_id: refund.id, stripe_charge_id: charge.id, stripe_payment_intent_id: stripeId(charge.payment_intent),
-        booking_id: booking?.id ?? null, recipient_email: recipient, original_amount: charge.amount_captured,
-        refund_amount: refund.amount, currency: refund.currency, stripe_event_id: eventId,
-        payload, attempt_count: 1, ...attempt,
+        event_id: id, event_type: encodeState(attempt),
       });
-      if (!inserted.error) return { id, token };
+      if (!inserted.error) { claimedState = attempt; return { id, token }; }
       if (inserted.error.code !== '23505') throw new Error('Could not claim refund email');
-      const existing = await supabase.from(TABLE).select('status, attempt_token, attempt_count, last_error, payload').eq('stripe_refund_id', refund.id).single();
+      const existing = await supabase.from(TABLE).select('event_type').eq('event_id', id).single();
       if (existing.error || !existing.data) throw new Error('Could not read refund delivery history');
-      const previous = existing.data;
-      if (previous.status === 'sent' || previous.status === 'sending') return null;
-      if (previous.status !== 'failed' || !previous.last_error?.startsWith('EXPLICIT_REJECTION_V1: ')) throw new Error('Refund delivery requires reconciliation');
-      // Freeze the payload across retries for Resend idempotency, even if the
-      // booking status or customer email was edited after an explicit rejection.
-      payload = previous.payload;
-      const retried = await supabase.from(TABLE).update({ ...attempt, attempt_count: previous.attempt_count + 1, last_error: null })
-        .eq('id', id).eq('status', 'failed').eq('attempt_token', previous.attempt_token).select('id');
+      const previous = decodeState(existing.data.event_type);
+      if (previous.s === 'sent' || previous.s === 'sending') return null;
+      if (previous.s !== 'failed' || previous.e !== 'explicit-rejection') throw new Error('Refund delivery requires reconciliation');
+      // A retry must recreate the identical payload for Resend idempotency. If
+      // booking/email details changed, hold for review rather than guessing.
+      if (previous.p !== payloadHash) throw new Error('Rejected refund email changed; delivery requires reconciliation');
+      const next: DeliveryState = { ...attempt, n: previous.n + 1 };
+      const retried = await supabase.from(TABLE).update({ event_type: encodeState(next) })
+        .eq('event_id', id).eq('event_type', existing.data.event_type).select('event_id');
       if (retried.error) throw new Error('Could not retry rejected refund email');
-      return retried.data?.length === 1 ? { id, token } : null;
+      if (retried.data?.length !== 1) return null;
+      claimedState = next;
+      return { id, token };
     },
     send: async () => {
       const response = await fetch('https://api.resend.com/emails', {
@@ -140,18 +166,20 @@ export async function sendRefundNotification(refundId: string, eventId: string):
       const result = await response.json() as { id?: string; message?: string; error?: { message?: string } };
       return { ok: response.ok, status: response.status, id: result.id, message: result.message || result.error?.message };
     },
-    sent: (claim, messageId) => update(claim, { status: 'sent', resend_email_id: messageId, sent_at: new Date().toISOString(), last_error: null }),
-    rejected: (claim, reason) => update(claim, { status: 'failed', last_error: `EXPLICIT_REJECTION_V1: ${reason}` }),
+    sent: (claim, messageId) => update(claim, { s: 'sent', r: messageId }),
+    rejected: claim => update(claim, { s: 'failed', e: 'explicit-rejection' }),
     // A claimed send never expires: uncertain HTTP/provider/DB outcomes cannot
     // cause another mail, even when Stripe retries days later.
-    uncertain: (claim, reason) => update(claim, { last_error: reason }),
+    uncertain: claim => update(claim, { e: 'uncertain' }),
   });
 }
 
 export async function notifyRefundsForCharge(chargeId: string, eventId: string): Promise<void> {
-  if (process.env.VERCEL_ENV !== 'production' || !refundEmailCutoff()) return;
+  if (process.env.VERCEL_ENV !== 'production') return;
+  const cutoff = await refundEmailCutoff();
+  if (!cutoff) return;
   // Do not trust the truncated embedded charge.refunds list.
   for await (const refund of stripe.refunds.list({ charge: chargeId, limit: 100 })) {
-    if (refund.created >= refundEmailCutoff() && refund.status === 'succeeded') await sendRefundNotification(refund.id, eventId);
+    if (refund.created >= cutoff && refund.status === 'succeeded') await sendRefundNotification(refund.id, eventId);
   }
 }

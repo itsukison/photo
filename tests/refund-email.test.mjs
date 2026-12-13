@@ -18,6 +18,7 @@ const template = load('../lib/refund-confirmation.ts', { './booking-confirmation
 const booking = { id: '9f0013b1-22a5-4dbf-82ec-a921eb1f1077', reference: 'SHN-EXAMPLE', client_email: 'guest@example.com', status: 'cancelled', stripe_charge_id: 'ch_example', stripe_payment_intent_id: 'pi_example' };
 const refund = { id: 're_example', charge: 'ch_example', payment_intent: 'pi_example', created: 200, status: 'succeeded', amount: 15000, currency: 'usd' };
 const charge = { id: 'ch_example', payment_intent: 'pi_example', livemode: true, paid: true, captured: true, amount_captured: 15000, currency: 'usd', metadata: { booking_id: booking.id, booking_reference: booking.reference }, billing_details: { email: 'guest@example.com' } };
+const deliveryState = row => JSON.parse(row.event_type.slice('studio-on.refund-email.v1:'.length));
 
 function runtime(options = {}) {
   const rows = new Map(), sends = [], writes = [];
@@ -29,6 +30,7 @@ function runtime(options = {}) {
     select() { return this; }
     eq(key, value) { this.filters.push([key, value]); return this; }
     single() { this.one = true; return this; }
+    maybeSingle() { this.one = true; return this; }
     insert(value) { this.action = 'insert'; this.value = structuredClone(value); return this; }
     update(value) { this.action = 'update'; this.value = structuredClone(value); return this; }
     then(resolve, reject) {
@@ -37,13 +39,15 @@ function runtime(options = {}) {
         let result;
         if (this.table === 'bookings') result = { data: currentBooking && matches(currentBooking) ? [structuredClone(currentBooking)] : [], error: null };
         else if (this.action === 'insert') {
-          if ([...rows.values()].some(row => row.stripe_refund_id === this.value.stripe_refund_id)) result = { data: null, error: { code: '23505' } };
-          else { rows.set(this.value.id, this.value); writes.push('insert'); result = { data: null, error: null }; }
+          if (rows.has(this.value.event_id)) result = { data: null, error: { code: '23505' } };
+          else { rows.set(this.value.event_id, this.value); writes.push('insert'); result = { data: null, error: null }; }
         } else if (this.action === 'update') {
-          if (options.lostReceipt && this.value.status === 'sent') throw new Error('DB receipt lost');
+          if (options.lostReceipt && deliveryState(this.value).s === 'sent') throw new Error('DB receipt lost');
           const changed = [...rows.values()].filter(matches);
           changed.forEach(row => Object.assign(row, this.value));
-          writes.push('update'); result = { data: changed.map(row => ({ id: row.id })), error: null };
+          writes.push('update'); result = { data: changed.map(row => ({ event_id: row.event_id })), error: null };
+        } else if (this.filters.some(([key,value]) => key === 'event_id' && value === 'studio-on:refund-email:activation:' + 'a'.repeat(64))) {
+          result = { data: options.disabled ? null : { event_type: options.activationType || 'studio-on.refund-email.activated.v1', processed_at: options.activationAt || '1970-01-01T00:01:40.000Z' }, error: null };
         } else {
           const found = [...rows.values()].filter(matches).map(row => structuredClone(row));
           result = { data: this.one ? found[0] : found, error: null };
@@ -61,7 +65,7 @@ function runtime(options = {}) {
     'server-only': {}, uuid, '@/lib/stripe': { stripe }, '@/lib/supabase-server': { getAdminSupabase: () => ({ from: name => new Query(name) }) },
     '@/lib/booking-confirmation': confirmation, '@/lib/refund-confirmation': template,
   }, {
-    process: { env: { VERCEL_ENV: options.environment || 'production', REFUND_EMAIL_START_UNIX: '100', RESEND_API_KEY: 'test-not-a-real-key', RESEND_FROM_EMAIL: 'bookings@studio-on.org' } },
+    process: { env: { VERCEL_ENV: options.environment || 'production', REFUND_EMAIL_ACTIVATION_KEY: 'a'.repeat(64), RESEND_API_KEY: 'test-not-a-real-key', RESEND_FROM_EMAIL: 'bookings@studio-on.org' } },
     AbortSignal,
     fetch: async (url, request) => {
       assert.equal(url, 'https://api.resend.com/emails');
@@ -101,11 +105,23 @@ test('partial refund preserves active booking; canceled partial refund still des
 });
 
 test('pending, failed, canceled, historic and sandbox refunds never create a send claim', async () => {
-  for (const options of [{ refund: { status: 'pending' } }, { refund: { status: 'failed' } }, { refund: { status: 'canceled' } }, { refund: { created: 99 } }, { charge: { livemode: false } }, { environment: 'preview' }, { refund: { payment_intent: 'pi_wrong' } }, { refund: { amount: 15001 } }]) {
+  for (const options of [{ disabled: true }, { refund: { status: 'pending' } }, { refund: { status: 'failed' } }, { refund: { status: 'canceled' } }, { refund: { created: 99 } }, { charge: { livemode: false } }, { environment: 'preview' }, { refund: { payment_intent: 'pi_wrong' } }, { refund: { amount: 15001 } }]) {
     const rt = runtime(options);
     assert.equal(await rt.service.sendRefundNotification('re_example', 'evt_one'), 'skipped');
     assert.equal(rt.sends.length, 0); assert.equal(rt.writes.length, 0);
   }
+});
+
+test('activation uses a permanent forward boundary and rejects an invalid marker', async () => {
+  const old = runtime({ activationAt: '1970-01-01T00:01:40.200Z', refund: { created: 100 } });
+  assert.equal(await old.service.refundEmailCutoff(), 101);
+  assert.equal(await old.service.sendRefundNotification('re_example','evt_old'), 'skipped');
+  assert.equal(old.sends.length, 0);
+  const next = runtime({ activationAt: '1970-01-01T00:01:40.200Z', refund: { created: 101 } });
+  assert.equal(await next.service.sendRefundNotification('re_example','evt_new'), 'sent');
+  const invalid = runtime({ activationType: 'unverified-event' });
+  await assert.rejects(invalid.service.sendRefundNotification('re_example','evt_invalid'));
+  assert.equal(invalid.sends.length, 0);
 });
 
 test('simultaneous charge and refund events deliver once, with owner CC and a permanent receipt', async () => {
@@ -113,8 +129,9 @@ test('simultaneous charge and refund events deliver once, with owner CC and a pe
   await Promise.all([rt.service.sendRefundNotification('re_example', 'evt_refund'), rt.service.notifyRefundsForCharge('ch_example', 'evt_charge')]);
   await rt.service.sendRefundNotification('re_example', 'evt_duplicate');
   assert.equal(rt.sends.length, 1); assert.equal(rt.rows.size, 1);
-  assert.equal([...rt.rows.values()][0].status, 'sent');
-  assert.equal([...rt.rows.values()][0].resend_email_id, 'provider-receipt');
+  assert.equal(deliveryState([...rt.rows.values()][0]).s, 'sent');
+  assert.equal(deliveryState([...rt.rows.values()][0]).r, 'provider-receipt');
+  assert.doesNotMatch(JSON.stringify([...rt.rows.values()]), /guest@example.com|Dear Customer|SHN-EXAMPLE/);
   assert.deepEqual(rt.sends[0].payload.to, ['guest@example.com']);
   assert.deepEqual(rt.sends[0].payload.cc, ['studio.on.snap@gmail.com']);
   assert.equal(rt.sends[0].key, 'studio-on-refund-re_example');
@@ -125,19 +142,27 @@ test('uncertain send or receipt persistence is permanently held when Stripe retr
     const rt = runtime(options);
     await assert.rejects(rt.service.sendRefundNotification('re_example', 'evt_one'));
     assert.equal(await rt.service.sendRefundNotification('re_example', 'evt_retry'), 'skipped');
-    assert.equal(rt.sends.length, 1); assert.equal([...rt.rows.values()][0].status, 'sending');
+    assert.equal(rt.sends.length, 1); assert.equal(deliveryState([...rt.rows.values()][0]).s, 'sending');
   }
 });
 
-test('explicit provider rejection retries the frozen payload; a different refund gets its own receipt', async () => {
+test('explicit provider rejection retries an identical payload; a different refund gets its own receipt', async () => {
   const rt = runtime({ rejectFirst: true });
   await assert.rejects(rt.service.sendRefundNotification('re_example', 'evt_one'));
-  rt.currentBooking.status = 'confirmed';
   await rt.service.sendRefundNotification('re_example', 'evt_two');
   assert.deepEqual(rt.sends[0], rt.sends[1]);
   rt.currentRefund.id = 're_another'; rt.currentRefund.amount = 1000;
   await rt.service.sendRefundNotification('re_another', 'evt_three');
   assert.equal(rt.sends.length, 3); assert.equal(rt.rows.size, 2);
+});
+
+test('a rejected payload cannot be retried with edited booking/customer details', async () => {
+  const rt = runtime({ rejectFirst: true });
+  await assert.rejects(rt.service.sendRefundNotification('re_example', 'evt_one'));
+  rt.currentBooking.status = 'confirmed';
+  await assert.rejects(rt.service.sendRefundNotification('re_example', 'evt_two'), /changed/);
+  assert.equal(rt.sends.length, 1);
+  assert.equal(deliveryState([...rt.rows.values()][0]).s, 'failed');
 });
 
 test('an unlinked additional payment gets a refund notice without inventing a canceled reservation', async () => {
@@ -165,10 +190,10 @@ test('health requires authorization and a real JSON ledger read, including an em
     let reads = 0;
     const health = load('../app/api/internal/refund-email/health/route.ts', {
       'next/server': { NextResponse: { json: (body, options = {}) => ({ body, status: options.status ?? 200 }) } },
-      '@/lib/supabase-server': { getAdminSupabase: () => ({ from: () => ({ select: () => ({ limit: async () => { reads++; return exists ? { data: [], error: null, count: 0 } : { data: null, error: { code: 'PGRST205' }, count: null }; } }) }) }) },
+      '@/lib/supabase-server': { getAdminSupabase: () => ({ from: () => ({ select: () => ({ like: () => ({ limit: async () => { reads++; return exists ? { data: [], error: null, count: 0 } : { data: null, error: { code: 'PGRST205' }, count: null }; } }) }) }) }) },
       '@/lib/stripe': { stripe: { refunds: { list: async () => ({ data: [] }) }, webhookEndpoints: { retrieve: async () => ({ status: 'enabled', url: 'https://www.studio-on.org/api/webhooks/stripe', enabled_events: ['charge.refunded','refund.created','refund.updated'] }) } } },
       '@/lib/booking-confirmation': confirmation,
-      '@/lib/refund-email': { refundEmailCutoff: () => 100, previewRefundNotification: () => { throw new Error('Not expected'); } },
+      '@/lib/refund-email': { REFUND_DELIVERY_PREFIX: 'studio-on:refund-email:', refundEmailCutoff: () => 100, previewRefundNotification: () => { throw new Error('Not expected'); } },
     }, { process: { env: { SUPABASE_SERVICE_ROLE_KEY: 'private-test-only', RESEND_FROM_EMAIL: 'bookings@studio-on.org' } }, Buffer });
     assert.equal((await health.GET({ headers: new Headers() })).status, 401);
     assert.equal(reads, 0);
