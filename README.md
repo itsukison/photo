@@ -11,7 +11,7 @@ A Next.js web app for **@ Studio ON**, a cinematic photography studio in Tokyo. 
 
 ## How it works
 
-1. **Browse** — The homepage (`/`) and plan pages (`/plan/[slug]`) list the session packages. Plan content lives in [`lib/plans.ts`](lib/plans.ts) (hardcoded, customer-facing) and is also read from the Supabase `plans` table via [`lib/data.ts`](lib/data.ts).
+1. **Browse** — The homepage (`/`) and plan pages (`/plan/[slug]`) list the session packages. The public pages, structured offers and [`/llms.txt`](app/llms.txt/route.ts) use the same [plan catalog](lib/plans.ts) as the booking form.
 2. **Book** — `/book` is a multi-step flow ([`app/book/BookClient.tsx`](app/book/BookClient.tsx)): account → plan → location → date/time → group size → add-ons → details → review.
 3. **Pay** — `POST /api/checkout` calls the `create_pending_booking` RPC, which **re-computes the authoritative total server-side**, holds the slot for 30 minutes, and creates a Stripe Checkout Session. Client-side totals are display-only and never trusted.
 4. **Confirm** — `POST /api/webhooks/stripe` flips the booking to paid once Stripe confirms payment.
@@ -38,7 +38,7 @@ The price composition is defined in three places that must stay in sync:
 - Supabase `plans` table (columns `price`, `extra_person_price`, …) — the **source of truth the server charges against**, used by the `create_pending_booking` RPC.
 - [`lib/pricing.ts`](lib/pricing.ts) — a client-side mirror of the RPC's math for the review screen.
 
-> ⚠️ When changing prices, update the Supabase `plans` row, `lib/plans.ts`, and the enriched maps in `lib/data.ts` together. The `create_pending_booking` RPC is the only authority on what Stripe charges.
+> ⚠️ When changing prices, update the Supabase `plans` row and `lib/plans.ts` together. The `create_pending_booking` RPC is the only authority on what Stripe charges.
 
 ## Project structure
 
@@ -48,6 +48,7 @@ app/
   plan/[id]/            Plan detail pages
   book/                 Booking flow + success/cancelled screens
   locations/            Location landing pages (SEO)
+  guides/               Tokyo guide index and static guides from lib/guides.ts
   about/, commercial-law/, profile/
   api/
     checkout/           Create pending booking + Stripe session
@@ -106,3 +107,4 @@ migrations before deploying this feature.
 - `npm run build` — production build
 - `npm run start` — serve the production build
 - `npm run lint` — run ESLint
+- `node scripts/check-seo.mjs http://127.0.0.1:3000` — check every sitemap page, plan offer and discovery file on the running build with Node 22.18+

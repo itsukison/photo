@@ -1,4 +1,5 @@
 import { ImageResponse } from 'next/og';
+import { MIN_PLAN_PRICE, PLANS } from '@/lib/plans';
 
 export const runtime = 'edge';
 export const alt = '@ Studio ON — Tokyo cinematic photoshoot studio';
@@ -6,6 +7,7 @@ export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
 export default async function Image() {
+  const entryPlan = PLANS.find((plan) => plan.price === MIN_PLAN_PRICE)!;
   return new ImageResponse(
     (
       <div
@@ -58,7 +60,7 @@ export default async function Image() {
               display: 'flex',
             }}
           >
-            Editorial portrait sessions at Shibuya, Shinjuku.
+            Guided portraits in Shibuya and Shinjuku.
           </div>
         </div>
 
@@ -73,8 +75,8 @@ export default async function Image() {
             paddingTop: 24,
           }}
         >
-          <span>studio-on.org</span>
-          <span style={{ color: '#000', fontWeight: 500 }}>From $70 · 60 edited photos</span>
+          <span>www.studio-on.org</span>
+          <span style={{ color: '#000', fontWeight: 500 }}>{`From $${entryPlan.price} · ${entryPlan.photoCount.toLowerCase()}`}</span>
         </div>
       </div>
     ),

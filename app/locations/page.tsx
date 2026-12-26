@@ -2,11 +2,12 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import JsonLd from '@/components/JsonLd';
+import { guidePath } from '@/lib/guides';
 import { LOCATIONS } from '@/lib/locations-content';
 import { absoluteUrl, breadcrumbJsonLd, SITE_URL } from '@/lib/seo';
 
 export const metadata: Metadata = {
-  title: 'Tokyo Photoshoot Locations — Shibuya, Shinjuku, Harajuku, Akihabara',
+  title: 'Tokyo Photoshoot Locations',
   description:
     'Explore the Tokyo neighborhoods @ Studio ON shoots in. Shibuya Crossing, Shinjuku neon, Harajuku fashion, Asakusa temples, Akihabara electric town, Ginza luxury.',
   alternates: { canonical: '/locations' },
@@ -43,7 +44,7 @@ export default function LocationsIndex() {
             Where we shoot in Tokyo.
           </h1>
           <p className="mt-6 max-w-2xl text-[17px] md:text-xl leading-relaxed text-notion-text-muted">
-            Six neighborhoods, six aesthetics. Each guide covers the best frames, the recommended time of day, and how the location pairs with our session plans.
+            Book Shibuya or Shinjuku online at no extra cost. For Harajuku, Asakusa, Akihabara or Ginza, ask us to confirm pricing and availability before you book.
           </p>
         </header>
 
@@ -72,7 +73,7 @@ export default function LocationsIndex() {
                         {location.name}
                       </h2>
                       <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-notion-text-muted">
-                        0{i + 1}
+                        {location.bookableOnline ? 'Book online' : 'On request'}
                       </span>
                     </div>
                     <p className="text-sm md:text-[15px] leading-[1.55] text-notion-text-muted line-clamp-3">
@@ -101,7 +102,7 @@ export default function LocationsIndex() {
               How locations pair with plans
             </p>
             <p className="text-[17px] md:text-xl leading-[1.5] text-black max-w-2xl">
-              Shibuya and Shinjuku are included on every plan at no extra cost. Akihabara, Harajuku, Asakusa, and Ginza are available on request — message the studio after picking your plan.
+              For a short walk near Shibuya Crossing, try the <Link className="underline underline-offset-4" href="/plan/quick">30-minute Quick Shot</Link>. For a mix of close-ups and wide neon scenes in Shinjuku, choose the <Link className="underline underline-offset-4" href="/plan/signature">Signature Session</Link> with both lenses. <Link className="underline underline-offset-4" href={guidePath('locations')}>Compare Shibuya and Shinjuku</Link>.
             </p>
           </div>
         </section>

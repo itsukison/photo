@@ -3,7 +3,10 @@
 // notion text tokens). Renders as a server component when imported into
 // a server tree; works identically inside client trees.
 
+import Link from 'next/link';
+
 type FaqItem = {
+  related?: { href: string; label: string };
   question: string;
   answer: string;
 };
@@ -47,6 +50,7 @@ export default function FAQ({ items, title = 'Frequently Asked', eyebrow = 'FAQ'
                   </summary>
                   <div className="pb-6 md:pb-7 -mt-1 pr-10 text-[15px] md:text-base leading-[1.65] text-notion-text-muted">
                     {item.answer}
+                    {item.related && <>{' '}<Link className="underline underline-offset-4" href={item.related.href}>{item.related.label}</Link></>}
                   </div>
                 </details>
               </li>

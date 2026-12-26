@@ -63,7 +63,7 @@ export default function Preloader() {
             duration: shouldReduceMotion ? 0.18 : isMobile ? 0.55 : 0.8,
             ease: [0.76, 0, 0.24, 1],
           }}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-notion-bg text-notion-text"
+          className="site-preloader fixed inset-0 z-50 flex flex-col items-center justify-center bg-notion-bg text-notion-text"
         >
           <div className="overflow-hidden">
             <motion.div

@@ -1,23 +1,18 @@
-'use client';
-
-import { useParams } from 'next/navigation';
-import { fetchPlans, type Plan } from '@/lib/data';
+import { guidePath, type GuideId } from '@/lib/guides';
+import { DELIVERY, type Plan } from '@/lib/plans';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { motion } from 'motion/react';
-import { useIsMobile } from '@/hooks/use-mobile';
 
-const planImages: Record<string, string> = {
-  quick: '/quickshotmain.jpg',
-  portrait: '/fullportraitmain.jpg',
-  fisheye: '/fisheyemain.jpg',
-  signature: '/signaturemain.jpg',
-  couple: '/coupleproposal.jpg',
+const planningLinks: Record<Plan['slug'], [GuideId, string]> = {
+  quick: ['solo', 'Solo photoshoot guide'],
+  portrait: ['outfits', 'What to wear'],
+  fisheye: ['poses', 'Posing ideas'],
+  signature: ['night', 'Night photoshoot guide'],
+  couple: ['couple', 'Compare options for two'],
 };
 
-const secondaryImages: Record<string, string[]> = {
+const secondaryImages: Record<Plan['slug'], string[]> = {
   quick: ['/neonvandingportrait1.jpg', '/neonvandingportrait3.jpg'],
   portrait: ['/redneonportrait1.jpg', '/redneonportrait2.jpg'],
   fisheye: ['/crossing_family.JPG', '/crossingfriendship1.jpg'],
@@ -25,79 +20,38 @@ const secondaryImages: Record<string, string[]> = {
   couple: ['/mighty_main.JPG', '/crossingcouple1.JPG'],
 };
 
-export default function PlanDetailPage() {
-  const params = useParams();
-  const planSlug = params.id as string;
-  const isMobile = useIsMobile();
-  const [plan, setPlan] = useState<Plan | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetchPlans()
-      .then((plans) => setPlan(plans.find((p) => p.slug === planSlug) ?? null))
-      .catch(() => setPlan(null))
-      .finally(() => setLoading(false));
-  }, [planSlug]);
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[#fcfcfc] pt-32 md:pt-40 px-6 flex flex-col items-center justify-center">
-        <div className="w-6 h-6 border-2 border-black/20 border-t-black rounded-full animate-spin mb-4" />
-      </div>
-    );
-  }
-
-  if (!plan) {
-    return (
-      <div className="min-h-screen bg-[#fcfcfc] pt-32 md:pt-40 px-6 flex flex-col items-center justify-center text-center">
-        <h1 className="text-3xl md:text-4xl font-medium tracking-tight mb-4 text-black">Plan not found</h1>
-        <Link href="/#plans" className="text-notion-text-muted hover:text-black transition-colors underline underline-offset-4">
-          Return to plans
-        </Link>
-      </div>
-    );
-  }
-
-  const imageSrc = planImages[plan.slug] || 'https://picsum.photos/seed/tokyo1/1200/800';
-  const secondaryGallery = secondaryImages[plan.slug] || [];
+export default function PlanDetails({ plan, imageSrc }: { plan: Plan; imageSrc: string }) {
+  const [guideId, guideLabel] = planningLinks[plan.slug];
+  const secondaryGallery = secondaryImages[plan.slug];
 
   return (
     <main className="bg-[#fcfcfc] text-notion-text selection:bg-notion-text selection:text-white pt-[84px] md:pt-[96px] pb-28 md:pb-0 font-sans">
       {/* Hero Section */}
-      <section className="min-h-[calc(100svh-84px)] md:min-h-[calc(100svh-96px)] lg:h-[calc(100svh-96px)] flex flex-col lg:flex-row px-4 md:px-12 pb-8 lg:pb-12 pt-4 lg:pt-8 gap-8 md:gap-12 lg:gap-16 max-w-[2000px] mx-auto">
+      <section className="min-h-[calc(100svh-84px)] md:min-h-[calc(100svh-96px)] flex flex-col lg:flex-row px-4 md:px-12 pb-8 lg:pb-12 pt-4 lg:pt-8 gap-8 md:gap-12 lg:gap-16 max-w-[2000px] mx-auto">
         {/* Left: Typography & Grid */}
         <div className="order-2 lg:order-1 flex-1 flex flex-col justify-between pt-2 lg:pt-4 lg:pb-4">
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }}>
+          <div>
             <Link href="/#plans" className="inline-flex items-center gap-2 text-[11px] font-bold text-notion-text opacity-70 hover:opacity-100 transition-opacity uppercase tracking-[0.2em] mb-6 md:mb-8 lg:mb-8">
               <ArrowRight className="rotate-180" size={14} />
               Back
             </Link>
-          </motion.div>
+          </div>
 
           <div className="mb-8 lg:mb-4">
-            <motion.h1
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+            <h1
               className="text-[44px] sm:text-[56px] md:text-[80px] lg:text-[5.5vw] xl:text-[80px] leading-[0.92] tracking-tighter font-medium text-black uppercase lg:-ml-1 mb-4 md:mb-5 lg:mb-6"
             >
               {plan.name}
-            </motion.h1>
+            </h1>
 
-            <motion.p
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.7, delay: 0.1 }}
+            <p
               className="text-base sm:text-lg md:text-[22px] lg:text-[24px] text-notion-text-muted leading-[1.4] font-medium max-w-xl"
             >
               {plan.description}
-            </motion.p>
+            </p>
           </div>
 
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.7, delay: 0.2 }}
+          <div
             className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-y-6 md:gap-y-8 gap-x-5 md:gap-x-6 border-t border-black/10 pt-5 md:pt-6 lg:pt-6 mt-auto"
           >
             {/* DURATION */}
@@ -110,7 +64,8 @@ export default function PlanDetailPage() {
             <div>
               <div className="text-[10px] font-bold text-notion-text-muted uppercase tracking-[0.2em] mb-2.5 md:mb-4">Location</div>
               <div className="text-base md:text-lg font-medium tracking-tight text-black leading-snug">
-                Shibuya / Shinjuku <span className="text-notion-text-muted text-sm opacity-60">(Available)</span>
+                <Link href="/locations/shibuya" className="underline underline-offset-4">Shibuya</Link> /{' '}
+                <Link href="/locations/shinjuku" className="underline underline-offset-4">Shinjuku</Link>
               </div>
             </div>
 
@@ -164,7 +119,7 @@ export default function PlanDetailPage() {
               <div className="flex items-center gap-5">
                 <Link
                   href={`/book?plan=${plan.slug}`}
-                  className="w-full lg:w-max px-10 h-14 rounded-full bg-black text-white flex items-center justify-center text-[12px] font-bold uppercase tracking-[0.1em] hover:bg-black/80 transition-all text-center whitespace-nowrap shadow-lg shadow-black/10 active:scale-[0.98]"
+                  className="flex-1 lg:flex-none lg:w-max px-4 sm:px-10 h-14 rounded-full bg-black text-white flex items-center justify-center text-[12px] font-bold uppercase tracking-[0.1em] hover:bg-black/80 transition-all text-center whitespace-nowrap shadow-lg shadow-black/10 active:scale-[0.98]"
                 >
                   Book This Session
                 </Link>
@@ -177,26 +132,27 @@ export default function PlanDetailPage() {
                   </span>
                 </div>
               </div>
+              <p className="mt-3 text-sm text-notion-text-muted">
+                {plan.extraPersonPrice ? `Price in USD for one person. Add $${plan.extraPersonPrice} per extra person.` : 'Price in USD for two people.'}
+              </p>
             </div>
-          </motion.div>
+          </div>
         </div>
 
         {/* Right: Editorial Image */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.98 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
-          className="order-1 lg:order-2 lg:w-[45%] xl:w-[40%] h-[46svh] min-h-[300px] sm:h-[52svh] lg:h-full relative rounded-[24px] lg:rounded-[32px] overflow-hidden flex-shrink-0"
+        <div
+          className="order-1 lg:order-2 lg:w-[45%] xl:w-[40%] h-[46svh] min-h-[300px] sm:h-[52svh] lg:h-[max(610px,calc(100svh-176px))] relative rounded-[24px] lg:rounded-[32px] overflow-hidden flex-shrink-0"
         >
           <Image
             src={imageSrc}
             alt={plan.name}
             fill
             priority
+            sizes="(min-width: 1024px) 45vw, 100vw"
             className="object-cover"
             referrerPolicy="no-referrer"
           />
-        </motion.div>
+        </div>
       </section>
 
       {/* Editorial Enrichment Section */}
@@ -213,7 +169,8 @@ export default function PlanDetailPage() {
                 <div className="text-[10px] font-bold text-notion-text-muted mb-2.5 md:mb-3 uppercase tracking-[0.2em]">Phase 01</div>
                 <h3 className="text-2xl md:text-3xl font-medium tracking-tight mb-3 text-black">Consultation</h3>
                 <p className="text-base md:text-lg text-notion-text-muted leading-[1.5] font-medium max-w-md">
-                  Pre-shoot discussion to understand your vision, style preferences, and select the perfect locations in Tokyo tailored precisely to your aesthetic.
+                  Choose Shibuya or Shinjuku at no extra cost. Tell us what you like about the photos you&rsquo;ve seen so we can plan a route with you.{' '}
+                  <Link href={guidePath(guideId)} className="underline underline-offset-4">{guideLabel}</Link>
                 </p>
               </div>
 
@@ -221,7 +178,9 @@ export default function PlanDetailPage() {
                 <div className="text-[10px] font-bold text-notion-text-muted mb-2.5 md:mb-3 uppercase tracking-[0.2em]">Phase 02</div>
                 <h3 className="text-2xl md:text-3xl font-medium tracking-tight mb-3 text-black">The Shoot</h3>
                 <p className="text-base md:text-lg text-notion-text-muted leading-[1.5] font-medium max-w-md">
-                  A comfortable, guided session focused on natural light and candid moments. We employ subtle, professional direction to capture you genuinely.
+                  {plan.slug === 'couple'
+                    ? 'Planning a surprise proposal in Tokyo? We agree on a discreet meeting point in advance so your partner can stay unaware until the moment. For engagement portraits, we guide you through poses together in English.'
+                    : 'Your English-speaking photographer guides you through each pose, from where to look to what to do with your hands. If you feel camera-shy, try walking toward the camera first.'}
                 </p>
               </div>
 
@@ -229,7 +188,7 @@ export default function PlanDetailPage() {
                 <div className="text-[10px] font-bold text-notion-text-muted mb-2.5 md:mb-3 uppercase tracking-[0.2em]">Phase 03</div>
                 <h3 className="text-2xl md:text-3xl font-medium tracking-tight mb-3 text-black">Editing</h3>
                 <p className="text-base md:text-lg text-notion-text-muted leading-[1.5] font-medium max-w-md">
-                  Meticulously color-graded within our signature cinematic style. Delivery via high-resolution private gallery within 5—7 days.
+                  You&rsquo;ll receive {plan.photoCount.toLowerCase()} in a private gallery {DELIVERY}, along with the original JPEGs.
                 </p>
               </div>
             </div>
@@ -245,7 +204,7 @@ export default function PlanDetailPage() {
               {[
                 'Professional creative direction',
                 'All original JPEGs from session',
-                `${plan && plan.duration > 60 ? '30' : '15'} Signature Retouched photographs`,
+                plan.photoCount,
                 "Locals' hidden architectural spots",
                 'High-resolution cloud delivery',
                 'Full commercial rights',
@@ -259,56 +218,37 @@ export default function PlanDetailPage() {
             </ul>
 
             {/* Style Reference Image */}
-            {secondaryGallery.length > 0 ? (
-              <div className="grid grid-cols-2 gap-4 mt-8">
-                {secondaryGallery.map((src, idx) => (
-                  <div key={idx} className={`relative w-full ${idx === 0 ? 'aspect-[4/5]' : 'aspect-square mt-8'} rounded-[24px] overflow-hidden group`}>
-                    <Image
-                      src={src}
-                      alt="Style reference"
-                      fill
-                      className="object-cover transition-transform duration-700 group-hover:scale-105"
-                      referrerPolicy="no-referrer"
-                    />
-                    <div className="absolute inset-0 bg-black/5 group-hover:bg-black/0 transition-colors duration-500" />
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="relative w-full aspect-[4/3] rounded-[24px] overflow-hidden group">
-                <Image
-                  src="https://picsum.photos/seed/tokyoeditorial/1200/900"
-                  alt="Editorial style reference"
-                  fill
-                  className="object-cover transition-transform duration-700 group-hover:scale-105"
-                  referrerPolicy="no-referrer"
-                />
-                <div className="absolute inset-0 bg-black/5 group-hover:bg-black/0 transition-colors duration-500" />
-                <div className="absolute bottom-6 left-6">
-                  <span className="px-5 py-2.5 rounded-full bg-white/90 backdrop-blur-md text-black text-[11px] font-bold uppercase tracking-[0.15em] shadow-lg">
-                    Style Reference
-                  </span>
+            <div className="grid grid-cols-2 gap-4 mt-8">
+              {secondaryGallery.map((src, idx) => (
+                <div key={idx} className={`relative w-full ${idx === 0 ? 'aspect-[4/5]' : 'aspect-square mt-8'} rounded-[24px] overflow-hidden group`}>
+                  <Image
+                    src={src}
+                    alt={`${plan.name} sample ${idx + 1}`}
+                    sizes="(min-width: 1024px) 22vw, 48vw"
+                    fill
+                    className="object-cover transition-transform duration-700 group-hover:scale-105"
+                    referrerPolicy="no-referrer"
+                  />
+                  <div className="absolute inset-0 bg-black/5 group-hover:bg-black/0 transition-colors duration-500" />
                 </div>
-              </div>
-            )}
+              ))}
+            </div>
           </div>
         </div>
       </section>
 
-      {isMobile && (
-        <div className="fixed inset-x-0 bottom-0 z-40 p-4 pb-[calc(env(safe-area-inset-bottom)+0.9rem)] md:hidden">
-          <div className="mx-auto max-w-lg rounded-full border border-black/10 bg-white/95 p-1 shadow-[0_14px_40px_rgba(0,0,0,0.2)] backdrop-blur-md">
-            <Link
-              href={`/book?plan=${plan.slug}`}
-              className="mobile-touch-target flex w-full items-center justify-center rounded-full bg-black px-6 text-sm font-semibold uppercase tracking-[0.08em] text-white"
-            >
-              Book This Plan&nbsp;&mdash;&nbsp;
-              <span className="line-through text-white/40 font-medium mr-1">${plan.originalPrice}</span>
-              ${plan.price}
-            </Link>
-          </div>
+      <div className="fixed inset-x-0 bottom-0 z-40 p-4 pb-[calc(env(safe-area-inset-bottom)+0.9rem)] md:hidden">
+        <div className="mx-auto max-w-lg rounded-full border border-black/10 bg-white/95 p-1 shadow-[0_14px_40px_rgba(0,0,0,0.2)] backdrop-blur-md">
+          <Link
+            href={`/book?plan=${plan.slug}`}
+            className="mobile-touch-target flex w-full items-center justify-center rounded-full bg-black px-6 text-sm font-semibold uppercase tracking-[0.08em] text-white"
+          >
+            Book This Plan&nbsp;&mdash;&nbsp;
+            <span className="line-through text-white/40 font-medium mr-1">${plan.originalPrice}</span>
+            ${plan.price}
+          </Link>
         </div>
-      )}
+      </div>
     </main>
   );
 }

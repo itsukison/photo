@@ -3,10 +3,11 @@ import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
+import Shibuya from './_shibuya/Shibuya';
 import FAQ from '@/components/FAQ';
 import JsonLd from '@/components/JsonLd';
 import { findLocation, LOCATIONS, LOCATION_SLUGS } from '@/lib/locations-content';
-import { PLANS } from '@/lib/plans';
+import { MIN_PLAN_PRICE, MAX_PLAN_PRICE, PLANS } from '@/lib/plans';
 import {
   absoluteUrl,
   breadcrumbJsonLd,
@@ -62,6 +63,20 @@ export default async function LocationPage({ params }: Props) {
     .map((s) => LOCATIONS.find((l) => l.slug === s))
     .filter((x): x is (typeof LOCATIONS)[number] => Boolean(x));
 
+  if (slug === 'shibuya') {
+    // The location index keeps its existing short description.
+    const guide = {
+      ...location,
+      intro: 'Your English-speaking photographer will help you pose at Shibuya Crossing.',
+    };
+    return (
+      <>
+        <Shibuya location={guide} nearby={pairedLocations} />
+        <LocationSchema location={guide} />
+      </>
+    );
+  }
+
   return (
     <>
       <main className="min-h-screen bg-[#fcfcfc] text-black selection:bg-black selection:text-white pt-24 md:pt-32 pb-16 md:pb-24">
@@ -113,7 +128,11 @@ export default async function LocationPage({ params }: Props) {
                 </div>
                 <div>
                   <dt className="text-[10px] font-bold uppercase tracking-[0.2em] text-notion-text-muted">Pricing</dt>
-                  <dd className="mt-2 text-[15px] leading-snug text-black">{location.surchargeNote}</dd>
+                  <dd className="mt-2 text-[15px] leading-snug text-black">
+                    {location.bookableOnline
+                      ? `From $${MIN_PLAN_PRICE} USD. No location fee for ${location.name} on any plan.`
+                      : `Contact us before booking to confirm availability and pricing for ${location.name}.`}
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-[10px] font-bold uppercase tracking-[0.2em] text-notion-text-muted">Pairs with</dt>
@@ -132,10 +151,10 @@ export default async function LocationPage({ params }: Props) {
 
               <div className="mt-10 flex flex-col sm:flex-row gap-3">
                 <Link
-                  href="/book"
+                  href={location.bookableOnline ? '/book' : `mailto:${STUDIO.email}?subject=${encodeURIComponent(location.name + ' photoshoot inquiry')}`}
                   className="inline-flex items-center justify-center rounded-full bg-black px-7 py-3.5 text-sm font-medium text-white hover:bg-black/80 transition-colors"
                 >
-                  Book a {location.name} session
+                  {location.bookableOnline ? `Book a ${location.name} session` : `Ask about ${location.name}`}
                   <ArrowRight size={16} className="ml-2" />
                 </Link>
                 <Link
@@ -231,10 +250,10 @@ export default async function LocationPage({ params }: Props) {
         <section className="mt-20 md:mt-28 px-4 md:px-12 max-w-[1400px] mx-auto">
           <div className="grid grid-cols-1 md:grid-cols-[260px_1fr] gap-8 md:gap-16 border-t border-black/10 pt-10 md:pt-14">
             <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-notion-text-muted">
-              Recommended plans
+              {location.bookableOnline ? 'Session prices in USD' : 'Base prices in USD. Ask about location fees.'}
             </p>
             <ul className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-3xl">
-              {PLANS.slice(0, 4).map((plan) => (
+              {PLANS.map((plan) => (
                 <li key={plan.slug}>
                   <Link
                     href={`/plan/${plan.slug}`}
@@ -309,14 +328,14 @@ export default async function LocationPage({ params }: Props) {
         eyebrow={location.name}
       />
 
-      <JsonLd
-        data={{
-          '@context': 'https://schema.org',
-          '@type': 'TravelAction',
-          name: `Photoshoot in ${location.name}`,
-          description: location.metaDescription,
-        }}
-      />
+      <LocationSchema location={location} />
+    </>
+  );
+}
+
+function LocationSchema({ location }: { location: (typeof LOCATIONS)[number] }) {
+  return (
+    <>
       <JsonLd
         data={{
           '@context': 'https://schema.org',
@@ -326,30 +345,42 @@ export default async function LocationPage({ params }: Props) {
             '@type': 'AdministrativeArea',
             name: 'Tokyo, Japan',
           },
-          photo: absoluteUrl(location.heroImage),
+          image: absoluteUrl(location.heroImage),
           url: absoluteUrl(`/locations/${location.slug}`),
         }}
       />
-      <JsonLd
-        data={{
-          '@context': 'https://schema.org',
-          '@type': 'Service',
-          name: `${location.name} photoshoot`,
-          serviceType: 'Photography session',
-          areaServed: { '@type': 'AdministrativeArea', name: `${location.name}, Tokyo` },
-          provider: { '@id': `${SITE_URL}/#studio` },
-          description: location.intro,
-          url: absoluteUrl(`/locations/${location.slug}`),
-          offers: {
-            '@type': 'AggregateOffer',
-            priceCurrency: 'USD',
-            lowPrice: 150,
-            highPrice: 300,
-            offerCount: PLANS.length,
-            url: absoluteUrl('/book'),
-          },
-        }}
-      />
+      {location.bookableOnline && (
+        <JsonLd
+          data={{
+            '@context': 'https://schema.org',
+            '@type': 'Service',
+            name: `${location.name} photoshoot`,
+            serviceType: 'Photography session',
+            areaServed: { '@type': 'AdministrativeArea', name: `${location.name}, Tokyo` },
+            provider: { '@id': `${SITE_URL}/#studio` },
+            description: location.intro,
+            url: absoluteUrl(`/locations/${location.slug}`),
+            offers: {
+              '@type': 'AggregateOffer',
+              priceCurrency: 'USD',
+              lowPrice: MIN_PLAN_PRICE,
+              highPrice: MAX_PLAN_PRICE,
+              offerCount: PLANS.length,
+              url: absoluteUrl('/book'),
+              ...(location.slug === 'shibuya' && {
+                offers: PLANS.map(plan => ({
+                  '@type': 'Offer',
+                  name: plan.name,
+                  priceCurrency: 'USD',
+                  price: plan.price,
+                  url: absoluteUrl(`/plan/${plan.slug}`),
+                  description: `${plan.duration} min · ${plan.photoCount} · ${plan.lens}`,
+                })),
+              }),
+            },
+          }}
+        />
+      )}
       <JsonLd data={faqJsonLd(location.faq)} />
       <JsonLd
         data={breadcrumbJsonLd([
@@ -371,7 +402,6 @@ export default async function LocationPage({ params }: Props) {
           about: { '@type': 'Place', name: `${location.name}, Tokyo` },
           inLanguage: 'en',
           isFamilyFriendly: true,
-          isBasedOn: STUDIO.image,
         }}
       />
     </>

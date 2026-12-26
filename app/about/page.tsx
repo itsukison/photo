@@ -6,7 +6,7 @@ import JsonLd from '@/components/JsonLd';
 import { breadcrumbJsonLd, faqJsonLd, SITE_URL, STUDIO } from '@/lib/seo';
 
 export const metadata: Metadata = {
-  title: 'About @ Studio ON — Tokyo Photographers',
+  title: 'English-Speaking Photographers in Tokyo',
   description:
     'Meet @ Studio ON: a Tokyo-based photography studio crafting cinematic, editorial portraits across Shibuya, Shinjuku, Harajuku, and Akihabara.',
   alternates: { canonical: '/about' },
@@ -68,10 +68,10 @@ export default function AboutPage() {
 
           <div className="space-y-7 md:space-y-8 text-[1.06rem] md:text-xl text-gray-600 leading-relaxed">
             <p>
-              <strong className="text-black font-medium">@ Studio ON</strong> is a Tokyo-based photography studio that produces cinematic, editorial portraits across Shibuya, Shinjuku, Harajuku, and Akihabara for travelers, couples, and creators. Tokyo is our canvas — a city of contrasts where ancient shrines meet neon-drenched skyscrapers, and quiet tradition thrives amidst hyper-modernity.
+              <strong className="text-black font-medium">@ Studio ON</strong> is a team of English-speaking photographers in Tokyo, Japan. We photograph solo travelers, couples and creators on the streets of <Link href="/locations/shibuya" className="underline underline-offset-4">Shibuya</Link> and <Link href="/locations/shinjuku" className="underline underline-offset-4">Shinjuku</Link>.
             </p>
             <p>
-              Operated by <strong className="text-black font-medium">株式会社 Core7</strong>, the studio crafts aesthetic, high-end visual narratives specifically tailored for international travelers and clients seeking a polished editorial edge. Every session is treated as a guided journey through Tokyo, not a generic portrait shoot.
+              Our studio is based in Setagaya and operated by <strong className="text-black font-medium">株式会社 Core7</strong>. We meet you on location and guide you through the shoot, even if you&rsquo;ve never posed for a photographer before.
             </p>
 
             <h2 className="text-2xl md:text-3xl font-medium text-black mt-12 md:mt-16 mb-4 md:mb-6 tracking-tight">

@@ -141,7 +141,7 @@ function DesktopLanding() {
 
             <div className="flex lg:justify-start text-center lg:text-left">
               <p className="text-xl md:text-[28px] leading-[1.2] font-medium text-notion-text-muted max-w-sm mx-auto lg:mx-0">
-                Our studio specializes in cool, high-end portraits that capture the real you in Tokyo&rsquo;s iconic settings.
+                Your English-speaking photographer in Tokyo, Japan, will guide you through each pose, from a quiet side street to Shibuya Crossing.
               </p>
             </div>
           </div>
@@ -194,10 +194,10 @@ function MobileLanding() {
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[70svh] bg-[radial-gradient(circle_at_top,#d8d4ce_0%,rgba(252,252,252,0.15)_65%,transparent_95%)]" />
         <p className="relative z-10 text-center text-[11px] font-semibold uppercase tracking-[0.24em] text-black/45">@ Studio ON · Tokyo</p>
         <h1 className="relative z-10 mx-auto mt-4 max-w-[16ch] text-center text-[clamp(2.25rem,10vw,3.8rem)] font-medium leading-[0.95] tracking-tight text-black">
-          Cinematic Tokyo Moments
+          Cinematic Tokyo Photoshoots
         </h1>
         <p className="relative z-10 mx-auto mt-5 max-w-[32ch] text-center text-sm leading-relaxed text-black/65">
-          Editorial portrait sessions at Shibuya, Shinjuku — for travelers who want frames that feel timeless.
+          Get help with every pose from an English-speaking photographer in Shibuya or Shinjuku.
         </p>
 
         <div className="relative mt-6 h-[40svh] min-h-[250px]">
@@ -288,7 +288,7 @@ function MobileLanding() {
             </div>
 
             <p className="text-lg font-medium leading-[1.25] tracking-tight text-notion-text-muted">
-              Our studio specializes in cool, high-end portraits that capture the real you in Tokyo&rsquo;s iconic settings.
+              Your English-speaking photographer in Tokyo, Japan, will guide you through each pose, from a quiet side street to Shibuya Crossing.
             </p>
           </div>
         </div>

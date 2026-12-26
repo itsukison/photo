@@ -2,6 +2,16 @@ import type {NextConfig} from 'next';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  async redirects() {
+    // Only public pages and discovery files. Leave callbacks and APIs alone.
+    const publicRoutes = ['/', '/about', '/book', '/commercial-law', '/locations/:path*', '/guides/:path*', '/plan/:path*', '/robots.txt', '/sitemap.xml', '/llms.txt'];
+    return publicRoutes.map((source) => ({
+      source,
+      has: [{ type: 'host' as const, value: 'studio-on\\.org' }],
+      destination: `https://www.studio-on.org${source}`,
+      permanent: true,
+    }));
+  },
   eslint: {
     ignoreDuringBuilds: true,
   },

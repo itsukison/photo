@@ -28,7 +28,7 @@ export const PLANS: Plan[] = [
     extraPersonPrice: 50,
     duration: 30,
     tagline: '30 minutes, portrait lens',
-    description: 'A 30-minute portrait session capturing natural, candid moments across 2–3 iconic Tokyo locations.',
+    description: 'A 30-minute walk for solo travelers who want natural portraits at two or three nearby spots.',
     lens: 'Portrait Lens Only',
     photoCount: '20 Edited Photos',
   },
@@ -40,7 +40,7 @@ export const PLANS: Plan[] = [
     extraPersonPrice: 55,
     duration: 50,
     tagline: '50 minutes, portrait lens',
-    description: 'A 50-minute portrait session capturing natural, candid moments across 4–5 iconic Tokyo locations.',
+    description: 'A 50-minute portrait walk with time for close-ups and wider street scenes at four or five nearby spots.',
     lens: 'Portrait Lens Only',
     photoCount: '35 Edited Photos',
   },
@@ -52,7 +52,7 @@ export const PLANS: Plan[] = [
     extraPersonPrice: 60,
     duration: 50,
     tagline: '50 minutes, signature fish-eye',
-    description: 'A 50-minute creative session with our signature fish-eye lens for bold, wide-angle shots.',
+    description: 'A 50-minute shoot with a fish-eye lens that curves the skyline and fits the street around you into the frame.',
     lens: 'Fish Eye Lens Only',
     photoCount: '50 Edited Photos',
   },
@@ -64,7 +64,7 @@ export const PLANS: Plan[] = [
     extraPersonPrice: 65,
     duration: 50,
     tagline: '50 minutes, both lenses',
-    description: 'A 50-minute session combining both lenses for a full range of cinematic shots.',
+    description: 'A 50-minute mix of classic portraits and wide fish-eye shots, from quiet side streets to busy crossings.',
     lens: 'Portrait + Fish Eye Lens',
     photoCount: '60 Edited Photos',
   },
@@ -76,7 +76,7 @@ export const PLANS: Plan[] = [
     extraPersonPrice: 0,
     duration: 50,
     tagline: '50 minutes, couple story',
-    description: 'A 50-minute couples shoot with both lenses, capturing your Tokyo story together.',
+    description: 'A 50-minute Tokyo photoshoot for two, with portrait and fish-eye lenses for engagement photos or a surprise proposal.',
     lens: 'Portrait + Fish Eye Lens',
     photoCount: '70 Edited Photos',
   },
@@ -85,3 +85,7 @@ export const PLANS: Plan[] = [
 export function findPlanBySlug(slug: string): Plan | null {
   return PLANS.find((p) => p.slug === slug) ?? null;
 }
+
+export const MIN_PLAN_PRICE = Math.min(...PLANS.map((plan) => plan.price));
+export const MAX_PLAN_PRICE = Math.max(...PLANS.map((plan) => plan.price));
+export const DELIVERY = 'within two weeks of your shoot';

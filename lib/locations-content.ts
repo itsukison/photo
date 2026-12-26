@@ -1,3 +1,9 @@
+import { DELIVERY, findPlanBySlug, MIN_PLAN_PRICE } from './plans';
+
+const quick = findPlanBySlug('quick')!;
+const fishEye = findPlanBySlug('fisheye')!;
+const couple = findPlanBySlug('couple')!;
+
 // Source of truth for the /locations/[slug] landing pages. Each entry is
 // long-form content tuned for SEO + GEO: a definition-lead intro, a list
 // of concrete shooting spots (LLMs love these), best-time guidance, FAQ
@@ -20,7 +26,7 @@ export type LocationContent = {
   spots: { name: string; description: string }[];
   bestTime: string;
   pairsWith: string[];
-  surchargeNote: string;
+  bookableOnline: boolean;
   faq: { question: string; answer: string }[];
 };
 
@@ -29,9 +35,9 @@ export const LOCATIONS: LocationContent[] = [
     slug: 'shibuya',
     name: 'Shibuya',
     shortLabel: 'Shibuya, Tokyo',
-    metaTitle: 'Shibuya Photoshoot — Cinematic Portraits at Shibuya Crossing',
+    metaTitle: `Shibuya Photoshoot from $${quick.price} | Shibuya Crossing`,
     metaDescription:
-      'Book a Shibuya photoshoot at Shibuya Crossing, Hachiko, and Center Gai with @ Studio ON. English-speaking Tokyo photographer, editorial style, from $70.',
+      `Book a Shibuya photoshoot from $${MIN_PLAN_PRICE} with an English-speaking photographer. Get posing help at Shibuya Crossing and on quieter side streets near Hachiko.`,
     heroImage: '/crossingsinglemain1.jpg',
     heroAlt: 'Editorial portrait of a solo traveler at Shibuya Crossing in Tokyo',
     galleryImages: [
@@ -49,36 +55,40 @@ export const LOCATIONS: LocationContent[] = [
       'Content creators who need a recognizable establishing shot',
     ],
     spots: [
-      { name: 'Shibuya Crossing', description: 'The five-way scramble at peak flow, shot from street level for motion-blur backgrounds.' },
-      { name: 'Hachiko Statue', description: 'The classic meeting-point portrait with softer afternoon light.' },
-      { name: 'Center Gai', description: 'Neon storefronts and signage for after-dark editorial frames.' },
-      { name: 'Shibuya Sky rooftop', description: 'For clients who add a Shibuya Sky ticket: unobstructed Tokyo skyline portraits.' },
-      { name: 'Nonbei Yokocho', description: 'Hidden lantern-lit alley a two-minute walk from the crossing — a quieter contrast frame.' },
+      { name: 'Shibuya Crossing', description: 'Wide shots with the crosswalk and giant screens behind you.' },
+      { name: 'Hachiko Statue', description: 'Relaxed portraits by the station before you cross.' },
+      { name: 'Center Gai', description: 'Close-ups lit by neon signs after dark.' },
+      { name: 'Near Nonbei Yokocho', description: 'Quieter streets with lanterns in the background.' },
     ],
     bestTime:
-      'Late afternoon into blue hour (roughly 16:30–19:00 in winter, 17:30–20:00 in summer). The crossing reads cleanly without midday sun, and storefront neon kicks in by the second half of the session.',
+      'Choose late afternoon for soft light or after sunset for neon. For both, book a 50-minute session just before sunset.',
     pairsWith: ['shinjuku', 'harajuku'],
-    surchargeNote: 'Shibuya is the studio\'s default location and carries no location surcharge on any plan.',
+    bookableOnline: true,
     faq: [
       {
-        question: 'Do I need a permit to photograph at Shibuya Crossing?',
+        question: 'What does a Shibuya photoshoot include?',
         answer:
-          'No permit is required for handheld portrait photography at Shibuya Crossing. We work without tripods or lighting rigs, which keeps every session within the bounds of normal pedestrian use.',
+          `@ Studio ON’s $${quick.price} USD Tokyo Quick Shot includes ${quick.duration} minutes with an English-speaking photographer, posing guidance and ${quick.photoCount.toLowerCase()} taken with a portrait lens. There’s no extra location fee for Shibuya. You’ll receive the edited photos ${DELIVERY}.`,
       },
       {
-        question: 'How long should I plan for a Shibuya photoshoot?',
+        question: 'Which session gives me the curved skyline effect?',
         answer:
-          'A 50-minute Full Portrait or Signature session covers the crossing plus two adjacent backdrops. Tight 30-minute Tokyo Quick Shot sessions stay within the crossing-and-Hachiko radius.',
+          `Choose the $${fishEye.price} USD Fish Eye Session for wide shots that curve the buildings around you. It includes ${fishEye.photoCount.toLowerCase()} in ${fishEye.duration} minutes. Signature combines the fish-eye and portrait lenses.`,
       },
       {
-        question: 'Is Shibuya Crossing too crowded for clean photos?',
+        question: 'Can I book a solo or couple photoshoot in Shibuya?',
         answer:
-          'The crowd is the shot. We frame portraits with the scramble in motion behind you and use a wider aperture to let the foreground stay sharp while the crowd softens.',
+          `Yes. Quick Shot works well for a short solo walk. The $${couple.price} USD Couple / Proposal Session covers two people, both lenses and ${couple.photoCount.toLowerCase()}. For a surprise proposal, contact us beforehand to plan the moment.`,
       },
       {
-        question: 'Can we shoot at Shibuya Sky?',
+        question: 'Is Shibuya Crossing too crowded for portraits?',
         answer:
-          'Yes — Shibuya Sky requires its own entry ticket which clients buy separately. The session continues on the rooftop after the street portion.',
+          'We use the moving crowd as a backdrop for wider shots. If you feel uncomfortable posing in a crowd, we can start on a side street and move closer to the crossing once you’re ready.',
+      },
+      {
+        question: 'Can we take photos on the Shibuya Sky rooftop?',
+        answer:
+          'A standard Shibuya Sky ticket does not authorize commercial photography. Our regular Shibuya sessions are at street level. Contact us before buying tickets if you have a special location in mind.',
       },
     ],
   },
@@ -86,9 +96,9 @@ export const LOCATIONS: LocationContent[] = [
     slug: 'shinjuku',
     name: 'Shinjuku',
     shortLabel: 'Shinjuku, Tokyo',
-    metaTitle: 'Shinjuku Photoshoot — Neon Nights & Kabukicho Portraits',
+    metaTitle: 'Shinjuku Photoshoot | Tokyo at Night',
     metaDescription:
-      'Shinjuku photoshoot in Omoide Yokocho, Kabukicho neon, and Shinjuku Gyoen with @ Studio ON. English-speaking Tokyo photographer, editorial neon portraits.',
+      `Plan a Tokyo night photoshoot in Shinjuku. Compare lantern-lit lanes and Kabukicho neon, see what to wear and book a guided session from $${MIN_PLAN_PRICE}.`,
     heroImage: '/redneonportrait3.jpg',
     heroAlt: 'Red-neon portrait in Shinjuku, Tokyo',
     galleryImages: [
@@ -115,7 +125,7 @@ export const LOCATIONS: LocationContent[] = [
     bestTime:
       'Blue hour through full dark (roughly 18:00–21:00). Neon signage reads strongest once ambient light drops below the storefront output.',
     pairsWith: ['shibuya', 'akihabara'],
-    surchargeNote: 'Shinjuku is included on every plan at no extra location surcharge.',
+    bookableOnline: true,
     faq: [
       {
         question: 'Is Kabukicho safe for an after-dark photoshoot?',
@@ -170,7 +180,7 @@ export const LOCATIONS: LocationContent[] = [
     bestTime:
       'Mid-morning to early afternoon (roughly 10:00–14:00). Takeshita Street reads brightest with overhead light, and crowds thin earliest in this window.',
     pairsWith: ['shibuya', 'shinjuku'],
-    surchargeNote: 'Harajuku is available on request. Reach out via the booking flow and the studio will confirm a slot.',
+    bookableOnline: false,
     faq: [
       {
         question: 'How far is Harajuku from Shibuya for a single session?',
@@ -224,7 +234,7 @@ export const LOCATIONS: LocationContent[] = [
     bestTime:
       'Early morning (07:30–10:00) for clean temple frames before tourist density peaks, or just before sunset for warm light on the pagoda.',
     pairsWith: ['ginza'],
-    surchargeNote: 'Asakusa is available on request. Contact the studio via booking to confirm availability.',
+    bookableOnline: false,
     faq: [
       {
         question: 'Can we wear kimono for the shoot?',
@@ -279,7 +289,7 @@ export const LOCATIONS: LocationContent[] = [
     bestTime:
       'Blue hour into full dark (roughly 18:00–21:00), or Sunday afternoon during the pedestrian-zone hours when Chuo-dori is closed to cars.',
     pairsWith: ['shinjuku', 'ginza'],
-    surchargeNote: 'Akihabara is available on request. Contact the studio via booking to confirm availability.',
+    bookableOnline: false,
     faq: [
       {
         question: 'Can we shoot in cosplay in Akihabara?',
@@ -299,7 +309,7 @@ export const LOCATIONS: LocationContent[] = [
       {
         question: 'Is the fish-eye lens worth it for Akihabara?',
         answer:
-          'Yes — Akihabara is the location where the fish-eye glass earns its surcharge. The wide-angle distortion exaggerates the multi-storey signage in a way standard lenses can\'t replicate.',
+          'Yes. A fish-eye lens works especially well in Akihabara. The wide-angle distortion exaggerates the multi-storey signage in a way standard lenses can\'t replicate.',
       },
     ],
   },
@@ -333,7 +343,7 @@ export const LOCATIONS: LocationContent[] = [
     bestTime:
       'Saturday or Sunday afternoon during the pedestrian-only hours on Chuo-dori (12:00–17:00 in winter, 12:00–18:00 in summer), when the avenue is closed to traffic.',
     pairsWith: ['asakusa', 'shibuya'],
-    surchargeNote: 'Ginza is available on request. Contact the studio via booking to confirm availability.',
+    bookableOnline: false,
     faq: [
       {
         question: 'Can we shoot inside the luxury flagships?',

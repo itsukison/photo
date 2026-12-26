@@ -3,30 +3,29 @@ import HomeClient from './HomeClient';
 import CTASection from '@/components/CTASection';
 import FAQ from '@/components/FAQ';
 import JsonLd from '@/components/JsonLd';
-import { PLANS } from '@/lib/plans';
+import { guidePath } from '@/lib/guides';
+import { DELIVERY, MIN_PLAN_PRICE, MAX_PLAN_PRICE, PLANS } from '@/lib/plans';
 import { absoluteUrl, faqJsonLd, SITE_URL, SITE_NAME, STUDIO } from '@/lib/seo';
 
+const title = 'Tokyo Photoshoot in Shibuya or Shinjuku';
+const description = `Book a Tokyo photoshoot from $${MIN_PLAN_PRICE} in Shibuya or Shinjuku. English-speaking photographers guide solo travelers and couples through poses, from daylight to neon.`;
+
 export const metadata: Metadata = {
-  title: 'Tokyo Photoshoot — Cinematic Portraits in Shibuya, Shinjuku & Harajuku',
-  description:
-    'Book a cinematic Tokyo photoshoot with @ Studio ON. English-speaking photographers, editorial portraits at Shibuya Crossing, Shinjuku, Harajuku, and Akihabara. Sessions from $70.',
+  title,
+  description,
   alternates: { canonical: '/' },
-  openGraph: {
-    title: 'Tokyo Photoshoot — Cinematic Portraits in Shibuya, Shinjuku & Harajuku',
-    description:
-      'Editorial portrait sessions across Tokyo for travelers, couples, and creators. From $70.',
-    url: SITE_URL,
-    type: 'website',
-  },
+  openGraph: { title, description, url: SITE_URL, type: 'website' },
 };
 
 const HOME_FAQ = [
   {
+    related: { href: guidePath('prices'), label: 'Compare prices for one or two' },
     question: 'How much does a Tokyo photoshoot with @ Studio ON cost?',
     answer:
-      'Sessions start at $70 for a 30-minute Tokyo Quick Shot and run up to $300 for the Couple / Proposal Session, which includes both portrait and fish-eye lenses across a 50-minute shoot. Shibuya and Shinjuku are both included at no extra cost.',
+      `Sessions range from $${MIN_PLAN_PRICE} for a 30-minute Tokyo Quick Shot to $${MAX_PLAN_PRICE} for a 50-minute Couple / Proposal Session with portrait and fish-eye lenses. Choose Shibuya or Shinjuku at no extra cost. Prices are in USD.`,
   },
   {
+    related: { href: guidePath('locations'), label: 'Compare the two neighborhoods' },
     question: 'Where in Tokyo do you photograph?',
     answer:
       'Default locations are Shibuya and Shinjuku, both bookable directly at no extra cost. Each location has a dedicated guide page covering the best spots, the recommended time of day, and what to wear.',
@@ -37,26 +36,35 @@ const HOME_FAQ = [
       'No. The studio operates in English, and direction during the shoot is given in English. The team also speaks Japanese and Korean for clients who prefer those languages.',
   },
   {
+    related: { href: guidePath('solo'), label: 'See a solo shoot' },
+    question: 'Can I book a solo photoshoot if I feel camera-shy?',
+    answer:
+      'Yes. Your photographer gives you directions in English, including where to look and how to stand. For a short solo session, choose Tokyo Quick Shot in Shibuya. For more time to settle in and try different backdrops, choose Full Portrait.',
+  },
+  {
+    related: { href: '/guides', label: 'Browse Tokyo photoshoot guides' },
     question: 'How far in advance should I book?',
     answer:
-      'Two to four weeks ahead is recommended for weekend slots and peak travel seasons (cherry blossom in late March, autumn foliage in November, and December holidays). Last-minute weekday slots are sometimes available — the booking flow shows live availability.',
+      'Two to four weeks ahead is recommended for weekend slots and peak travel seasons (cherry blossom in late March, autumn foliage in November, and December holidays). Online booking requires at least 48 hours’ notice. Check the calendar for available times.',
   },
   {
     question: 'When will I receive my edited photos?',
     answer:
-      'Edited photos are delivered within 2 weeks via a private cloud gallery. All originals are also included, and clients receive full commercial rights to the final images.',
+      `You’ll receive your edited photos in a private gallery ${DELIVERY}. All original JPEGs and commercial rights to the final images are included.`,
   },
   {
     question: 'What is the cancellation policy?',
     answer:
-      '100% refund if you cancel more than 48 hours before the shoot, 50% refund between 24 and 48 hours, and no refund within 24 hours. Bookings can be rescheduled once at no cost.',
+      '100% refund if you cancel more than 48 hours before the shoot, 50% refund between 24 and 48 hours, and no refund within 24 hours.',
   },
   {
+    related: { href: guidePath('proposal'), label: 'Plan a surprise proposal' },
     question: 'Do you handle proposal photoshoots in Tokyo?',
     answer:
       'Yes. Proposals are booked under the Couple / Proposal Session and arranged in advance with a discreet meeting plan so the partner being proposed to does not see the photographer until the moment.',
   },
   {
+    related: { href: guidePath('outfits'), label: 'See outfit examples' },
     question: 'What should I wear for a Tokyo photoshoot?',
     answer:
       'Solid, mid-saturation colors read best across Shibuya and Shinjuku neon. Avoid all-white tops under saturated signage.',

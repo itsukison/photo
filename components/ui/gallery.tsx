@@ -126,13 +126,13 @@ export const PhotoGallery = ({
 
       {/* Hero title */}
       <h1 className="mx-auto max-w-2xl text-center text-[clamp(36px,6vw,68px)] leading-[1.05] font-medium tracking-tight text-black py-3">
-        Cinematic<br />Tokyo Moments
+        Cinematic<br />Tokyo Photoshoots
       </h1>
 
       {/* Photo fan */}
       <div className="relative mb-8 h-[350px] w-full items-center justify-center lg:flex">
         <motion.div
-          className="relative mx-auto flex w-full max-w-7xl justify-center"
+          className="hero-photos relative mx-auto flex w-full max-w-7xl justify-center"
           initial={{ opacity: 0 }}
           animate={{ opacity: isVisible ? 1 : 0 }}
           transition={{ duration: 0.4, ease: "easeOut" }}

@@ -2,21 +2,22 @@
 // JSON-LD payloads, sitemap, robots, and llms.txt. Keep all canonical
 // business facts here so they stay consistent everywhere they appear.
 
-export const SITE_URL = 'https://studio-on.org';
+import { MAX_PLAN_PRICE, MIN_PLAN_PRICE } from './plans';
+
+export const SITE_URL = 'https://www.studio-on.org';
 export const SITE_NAME = '@ Studio ON';
-export const SITE_LEGAL_NAME = '@ Studio ON Tokyo';
+export const SITE_LEGAL_NAME = '株式会社 Core7';
 
 export const STUDIO = {
   name: SITE_NAME,
   legalName: SITE_LEGAL_NAME,
   description:
-    '@ Studio ON is a Tokyo-based photography studio that produces cinematic, editorial portraits at Shibuya Crossing, Shinjuku, Harajuku, and Akihabara for travelers, couples, and creators.',
-  founder: '株式会社 Core7',
+    '@ Studio ON offers guided Tokyo photoshoots in Shibuya and Shinjuku. English-speaking photographers help solo travelers and couples with poses on location.',
   foundingDate: '2024',
   email: 'studio.on.snap@gmail.com',
   phone: '+81-90-1295-4319',
-  priceRange: '$70–$300',
-  currenciesAccepted: 'USD, JPY',
+  priceRange: `$${MIN_PLAN_PRICE}–$${MAX_PLAN_PRICE}`,
+  currenciesAccepted: 'USD',
   paymentAccepted: 'Credit Card (Stripe)',
   address: {
     streetAddress: 'Sakura 3-9-24',
@@ -36,13 +37,11 @@ export const STUDIO = {
     'Asakusa',
     'Akihabara',
     'Ginza',
-    'Roppongi',
-    'Shimokitazawa',
-    'Setagaya',
     'Tokyo',
   ],
   sameAs: [
     'https://www.instagram.com/studio.on.snap/',
+    'https://www.tiktok.com/@studio.on.snap',
   ],
   openingHours: 'Mo-Su 09:00-21:00',
   image: `${SITE_URL}/mainportrait.jpg`,
@@ -80,11 +79,11 @@ export const DEFAULT_TWITTER = {
 };
 
 // JSON-LD payload for the studio. Used in the root layout so every page
-// inherits a single LocalBusiness/Photograph entity.
+// inherits a single LocalBusiness entity.
 export function studioJsonLd() {
   return {
     '@context': 'https://schema.org',
-    '@type': ['LocalBusiness', 'PhotographyBusiness'],
+    '@type': 'LocalBusiness',
     '@id': `${SITE_URL}/#studio`,
     name: STUDIO.name,
     legalName: STUDIO.legalName,
@@ -98,7 +97,6 @@ export function studioJsonLd() {
     currenciesAccepted: STUDIO.currenciesAccepted,
     paymentAccepted: STUDIO.paymentAccepted,
     foundingDate: STUDIO.foundingDate,
-    founder: { '@type': 'Person', name: STUDIO.founder },
     address: {
       '@type': 'PostalAddress',
       streetAddress: STUDIO.address.streetAddress,
@@ -119,14 +117,6 @@ export function studioJsonLd() {
     sameAs: STUDIO.sameAs,
     openingHours: STUDIO.openingHours,
     knowsLanguage: ['en', 'ja', 'ko'],
-    serviceType: [
-      'Tokyo photoshoot',
-      'Shibuya photoshoot',
-      'Couple photoshoot Tokyo',
-      'Proposal photographer Tokyo',
-      'Editorial portrait Tokyo',
-      'Night neon photoshoot Tokyo',
-    ],
   };
 }
 
@@ -163,7 +153,6 @@ export function serviceJsonLd(args: {
   description: string;
   url: string;
   price: number;
-  duration: number;
   image?: string;
   areaServed?: string[];
 }) {
@@ -185,15 +174,6 @@ export function serviceJsonLd(args: {
       price: args.price,
       priceCurrency: 'USD',
       url: absoluteUrl(args.url),
-      availability: 'https://schema.org/InStock',
     },
-    termsOfService: absoluteUrl('/commercial-law'),
-    additionalProperty: [
-      {
-        '@type': 'PropertyValue',
-        name: 'Session duration (minutes)',
-        value: args.duration,
-      },
-    ],
   };
 }

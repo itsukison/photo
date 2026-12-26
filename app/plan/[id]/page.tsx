@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import PlanClient from './PlanClient';
+import PlanDetails from './PlanDetails';
 import JsonLd from '@/components/JsonLd';
-import { findPlanBySlug, PLANS } from '@/lib/plans';
+import { DELIVERY, findPlanBySlug, PLANS, type PlanSlug } from '@/lib/plans';
 import {
-  absoluteUrl,
   breadcrumbJsonLd,
   serviceJsonLd,
   SITE_URL,
@@ -14,7 +13,7 @@ type Props = {
   params: Promise<{ id: string }>;
 };
 
-const planImages: Record<string, string> = {
+const planImages: Record<PlanSlug, string> = {
   quick: '/quickshotmain.jpg',
   portrait: '/fullportraitmain.jpg',
   fisheye: '/fisheyemain.jpg',
@@ -37,9 +36,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     };
   }
 
-  const title = `${plan.name} — Tokyo Photoshoot ($${plan.price})`;
-  const description = `${plan.description} ${plan.duration}-minute Tokyo session at Shibuya or Shinjuku, ${plan.photoCount.toLowerCase()} delivered. Book online with @ Studio ON.`;
-  const heroImage = planImages[plan.slug] ?? '/quickshotmain.jpg';
+  const title = plan.slug === 'couple'
+    ? `Tokyo Proposal & Engagement Photographer | $${plan.price}`
+    : `${plan.name} | ${plan.duration} min · $${plan.price}`;
+  const description = `${plan.name} in Shibuya or Shinjuku for $${plan.price}. Get ${plan.duration} minutes of guided photography in Tokyo and ${plan.photoCount.toLowerCase()} ${DELIVERY}.`;
+  const heroImage = planImages[plan.slug];
 
   return {
     title,
@@ -67,40 +68,20 @@ export default async function PlanPage({ params }: Props) {
 
   if (!plan) notFound();
 
-  const heroImage = planImages[plan.slug] ?? '/quickshotmain.jpg';
+  const heroImage = planImages[plan.slug];
 
   return (
     <>
-      <PlanClient />
+      <PlanDetails plan={plan} imageSrc={heroImage} />
       <JsonLd
         data={serviceJsonLd({
-          name: `${plan.name} — Tokyo Photoshoot`,
+          name: plan.name,
           description: plan.description,
           url: `/plan/${plan.slug}`,
           price: plan.price,
-          duration: plan.duration,
           image: heroImage,
-          areaServed: ['Shibuya', 'Shinjuku', 'Akihabara', 'Tokyo'],
+          areaServed: ['Shibuya', 'Shinjuku'],
         })}
-      />
-      <JsonLd
-        data={{
-          '@context': 'https://schema.org',
-          '@type': 'Product',
-          name: plan.name,
-          description: plan.description,
-          image: absoluteUrl(heroImage),
-          brand: { '@type': 'Brand', name: '@ Studio ON' },
-          category: 'Photography session',
-          offers: {
-            '@type': 'Offer',
-            url: absoluteUrl(`/plan/${plan.slug}`),
-            priceCurrency: 'USD',
-            price: plan.price,
-            availability: 'https://schema.org/InStock',
-            seller: { '@id': `${SITE_URL}/#studio` },
-          },
-        }}
       />
       <JsonLd
         data={breadcrumbJsonLd([

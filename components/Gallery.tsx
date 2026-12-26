@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Image from 'next/image';
-import { fetchPlans, type Plan } from '@/lib/data';
+import { PLANS } from '@/lib/plans';
 import Link from 'next/link';
 import { useIsMobile } from '@/hooks/use-mobile';
 import stylingMainImage from '@/assets/stylingmain.jpg';
@@ -44,12 +44,26 @@ const planImages = [
   },
 ];
 
+// The styling preview is intentionally outside the bookable plan catalog.
+const plans = [
+  ...PLANS,
+  {
+    slug: 'styling',
+    name: 'Styling + Tokyo Photoshoot',
+    price: 499,
+    originalPrice: 590,
+    description: 'A two-hour session starting with styling in Harajuku, followed by a Tokyo fashion shoot.',
+    lens: 'Portrait + Fish Eye + Both',
+    duration: 120,
+    photoCount: '80 Edited Photos',
+  },
+];
+
 export default function Gallery() {
   const isMobile = useIsMobile();
   const containerRef = useRef<HTMLDivElement>(null);
   const comingSoonBadgeRef = useRef<HTMLSpanElement>(null);
   const imagesRef = useRef<(HTMLDivElement | null)[]>([]);
-  const [plans, setPlans] = useState<Plan[]>([]);
 
   const flickerComingSoonBadge = () => {
     const badge = comingSoonBadgeRef.current;
@@ -73,34 +87,7 @@ export default function Gallery() {
   };
 
   useEffect(() => {
-    fetchPlans()
-      .then((fetchedPlans) => {
-        setPlans(
-          fetchedPlans.flatMap((plan) =>
-            plan.slug === 'couple'
-              ? [
-                  plan,
-                  {
-                    ...plan,
-                    name: 'Styling + Tokyo Photoshoot',
-                    price: 499,
-                    originalPrice: 590,
-                    description:
-                      'A 2-hour Tokyo fashion experience — get styled in Harajuku with your photographer/stylist, then finish with a stylish photoshoot at iconic Tokyo locations.',
-                    lens: 'Portrait + Fish Eye + Both',
-                    duration: 120,
-                    photoCount: '80 Edited Photos',
-                  },
-                ]
-              : [plan],
-          ),
-        );
-      })
-      .catch(() => setPlans([]));
-  }, []);
-
-  useEffect(() => {
-    if (plans.length === 0 || isMobile) return;
+    if (isMobile) return;
     const ctx = gsap.context(() => {
       imagesRef.current.forEach((img, i) => {
         if (!img) return;
@@ -119,7 +106,7 @@ export default function Gallery() {
     }, containerRef);
 
     return () => ctx.revert();
-  }, [plans, isMobile]);
+  }, [isMobile]);
 
   return (
     <div
@@ -128,46 +115,33 @@ export default function Gallery() {
       id="plans"
     >
       <div className="max-w-7xl mx-auto px-6 relative h-full">
-        <div className="mb-8 md:mb-10 flex items-end justify-between">
+        <div className="mb-8 md:mb-10 md:flex items-end justify-between">
           <div>
             <span className="text-notion-text-muted text-xs font-medium tracking-[0.2em] uppercase">
               Sessions
             </span>
             <h2 className="mt-2 text-[clamp(28px,4vw,52px)] font-medium tracking-tight text-notion-text">
-              Our Packages
+              Tokyo photoshoot packages
             </h2>
           </div>
-          <div className="hidden md:block text-notion-text-muted font-medium text-sm max-w-[240px] text-right leading-relaxed">
-            Curated experiences for those who seek cinematic frames in Tokyo.
+          <div className="mt-4 md:mt-0 text-notion-text-muted font-medium text-sm md:max-w-[300px] md:text-right leading-relaxed">
+            Choose <Link className="underline underline-offset-4 hover:text-black" href="/locations/shibuya">Shibuya</Link> for the crossing or{' '}
+            <Link className="underline underline-offset-4 hover:text-black" href="/locations/shinjuku">Shinjuku</Link> for neon portraits at night. Both are included at no extra cost.
           </div>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 md:gap-10 relative">
           {plans.map((plan, i) => {
             const imgData = planImages[i] || planImages[0];
-            const isStylingPackage = plan.name === 'Styling + Tokyo Photoshoot';
+            const isStylingPackage = plan.slug === 'styling';
             return (
               <div
-                key={`${plan.id}-${i}`}
+                key={plan.slug}
                 ref={(el) => {
                   imagesRef.current[i] = el;
                 }}
                 className={`relative w-full group ${isMobile ? 'mx-auto max-w-[340px]' : ''}`}
                 style={{ marginTop: isMobile ? `${(i % 2) * 12}px` : `${imgData.y}px` }}
               >
-                {isStylingPackage ? (
-                  <button
-                    type="button"
-                    aria-label="Styling + Tokyo Photoshoot is coming soon"
-                    onClick={flickerComingSoonBadge}
-                    className="absolute inset-0 z-20 cursor-pointer rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black"
-                  />
-                ) : (
-                  <Link
-                    href={`/plan/${plan.slug}`}
-                    aria-label={`View ${plan.name}`}
-                    className="absolute inset-0 z-20 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black"
-                  />
-                )}
                   <div className="relative w-full aspect-[4/5] overflow-hidden rounded-2xl shadow-sm bg-notion-bg-hover mb-4 md:mb-6">
                     <Image
                       src={imgData.src}
@@ -190,7 +164,15 @@ export default function Gallery() {
                     {/* Top Row: Name & Price */}
                     <div className="flex justify-between items-start mb-2">
                       <h3 className="text-xl md:text-[22px] font-bold tracking-tight text-black">
-                        {plan.name}
+                        {isStylingPackage ? (
+                          <button type="button" className="text-left after:absolute after:inset-0 after:z-20 after:rounded-2xl" aria-label="Styling + Tokyo Photoshoot is coming soon" onClick={flickerComingSoonBadge}>
+                            {plan.name}
+                          </button>
+                        ) : (
+                          <Link href={`/plan/${plan.slug}`} className="after:absolute after:inset-0 after:z-20 after:rounded-2xl">
+                            {plan.name}
+                          </Link>
+                        )}
                       </h3>
                       <div className="flex flex-col items-end shrink-0 ml-3">
                         <span className="text-[11px] font-semibold text-black/30 line-through leading-none mb-0.5">
@@ -263,7 +245,7 @@ export default function Gallery() {
                           Duration
                         </span>
                         <span className="px-2.5 py-1 rounded-full bg-black/5 text-[10px] font-bold text-notion-text-muted uppercase tracking-[0.1em] border border-transparent">
-                          {plan.name === 'Styling + Tokyo Photoshoot' ? '2 Hours' : `${plan.duration} Min`}
+                          {plan.slug === 'styling' ? '2 Hours' : `${plan.duration} Min`}
                         </span>
                       </div>
 

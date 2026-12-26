@@ -1347,6 +1347,7 @@ export default function BookPage() {
 
   return (
     <main className="min-h-screen bg-[#fcfcfc] pt-24 md:pt-32 pb-20 md:pb-24 text-black selection:bg-black selection:text-white">
+      <h1 className="sr-only">Book a Tokyo photoshoot</h1>
       <div className="w-full h-1 bg-black/5 fixed top-0 left-0 z-40">
         <motion.div
           className="h-full bg-black"

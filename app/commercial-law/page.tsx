@@ -5,6 +5,7 @@ export const metadata: Metadata = {
   description:
     '@ Studio ON の特定商取引法に基づく表記。販売者情報、価格、支払方法、キャンセル規定について。',
   alternates: { canonical: '/commercial-law' },
+  openGraph: { title: '特定商取引法に基づく表記 (Commercial Disclosure)', url: '/commercial-law' },
   robots: { index: true, follow: true },
 };
 

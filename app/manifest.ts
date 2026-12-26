@@ -1,12 +1,11 @@
 import type { MetadataRoute } from 'next';
-import { SITE_NAME } from '@/lib/seo';
+import { SITE_NAME, STUDIO } from '@/lib/seo';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: `${SITE_NAME} — Tokyo Photoshoot Studio`,
     short_name: SITE_NAME,
-    description:
-      'Tokyo cinematic photography studio specializing in Shibuya, Shinjuku, Harajuku, and Akihabara portrait sessions for travelers and couples.',
+    description: STUDIO.description,
     start_url: '/',
     display: 'standalone',
     background_color: '#fcfcfc',

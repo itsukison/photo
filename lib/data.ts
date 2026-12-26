@@ -1,18 +1,5 @@
 import { supabase } from '@/lib/supabase';
 
-export type Plan = {
-  id: string;
-  slug: string;
-  name: string;
-  price: number;
-  originalPrice: number;
-  extraPersonPrice: number;
-  duration: number;
-  description: string;
-  lens: string;
-  photoCount: string;
-};
-
 export type Location = {
   id: string;
   name: string;
@@ -26,94 +13,6 @@ export type Addon = {
   name: string;
   price: number;
 };
-
-export async function fetchPlans(): Promise<Plan[]> {
-  const { data, error } = await supabase
-    .from('plans')
-    .select('id, slug, name, price, extra_person_price, duration_minutes, description, sort_order')
-    .in('slug', ['quick', 'portrait', 'fisheye', 'signature', 'couple'])
-    .order('sort_order', { ascending: true });
-  if (error) throw error;
-
-  const enrichedDescriptions: Record<string, string> = {
-    quick: 'A 30-minute portrait session capturing natural, candid moments across 2–3 iconic Tokyo locations.',
-    portrait: 'A 50-minute portrait session capturing natural, candid moments across 4–5 iconic Tokyo locations.',
-    fisheye: 'A 50-minute creative session with our signature fish-eye lens for bold, wide-angle shots.',
-    signature: 'A 50-minute session combining both lenses for a full range of cinematic shots.',
-    couple: 'A 50-minute couples shoot with both lenses, capturing your Tokyo story together.',
-  };
-
-  const enrichedNames: Record<string, string> = {
-    quick: 'Tokyo Quick Shot',
-    portrait: 'Full Portrait Session',
-    fisheye: 'Fish Eye Session',
-    signature: 'Signature Session',
-    couple: 'Couple / Proposal Session',
-  };
-
-  const enrichedPrices: Record<string, number> = {
-    quick: 70,
-    portrait: 100,
-    fisheye: 150,
-    signature: 190,
-    couple: 300,
-  };
-
-  const enrichedOriginalPrices: Record<string, number> = {
-    quick: 90,
-    portrait: 130,
-    fisheye: 190,
-    signature: 240,
-    couple: 380,
-  };
-
-  const enrichedExtraPersonPrices: Record<string, number> = {
-    quick: 50,
-    portrait: 55,
-    fisheye: 60,
-    signature: 65,
-    couple: 0,
-  };
-
-  const enrichedMetadata: Record<string, { lens: string; photoCount: string }> = {
-    quick: { lens: 'Portrait Lens Only', photoCount: '20 Edited Photos' },
-    portrait: { lens: 'Portrait Lens Only', photoCount: '35 Edited Photos' },
-    fisheye: { lens: 'Fish Eye Lens Only', photoCount: '50 Edited Photos' },
-    signature: { lens: 'Portrait + Fish Eye Lens', photoCount: '60 Edited Photos' },
-    couple: { lens: 'Portrait + Fish Eye Lens', photoCount: '70 Edited Photos' },
-  };
-
-  const dbSlugs = new Set((data ?? []).map((p) => p.slug as string));
-  const missingSlugs = ['signature', 'couple'].filter((s) => !dbSlugs.has(s));
-
-  // Combine DB results with fallback entries for missing packages
-  const allResults = [...(data ?? [])];
-  missingSlugs.forEach((slug, idx) => {
-    allResults.push({
-      id: `fallback-${slug}`,
-      slug,
-      name: enrichedNames[slug],
-      price: enrichedPrices[slug],
-      extra_person_price: enrichedExtraPersonPrices[slug],
-      duration_minutes: 50,
-      description: enrichedDescriptions[slug],
-      sort_order: 100 + idx, // Ensure they appear at the end
-    });
-  });
-
-  return allResults.map((p) => ({
-    id: p.id as string,
-    slug: p.slug as string,
-    name: enrichedNames[p.slug as string] || (p.name as string),
-    price: enrichedPrices[p.slug as string] || (p.price as number),
-    originalPrice: enrichedOriginalPrices[p.slug as string] || enrichedPrices[p.slug as string] || (p.price as number),
-    extraPersonPrice: enrichedExtraPersonPrices[p.slug as string] ?? ((p.extra_person_price as number) || 0),
-    duration: p.duration_minutes as number,
-    description: enrichedDescriptions[p.slug as string] || ((p.description as string) ?? ''),
-    lens: enrichedMetadata[p.slug as string]?.lens || 'Portrait Lens',
-    photoCount: enrichedMetadata[p.slug as string]?.photoCount || 'Gallery Included',
-  }));
-}
 
 // Deterministic UUIDs — must match migrate-locations.sql exactly.
 // Both photo and Membercheck reference the same Supabase rows by these IDs.
