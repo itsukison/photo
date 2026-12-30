@@ -5,7 +5,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type Stripe from 'stripe';
 import { stripe, STRIPE_WEBHOOK_SECRET } from '@/lib/stripe';
-import { getAnonSupabase } from '@/lib/supabase-server';
+import { getAdminSupabase, getAnonSupabase } from '@/lib/supabase-server';
 import { sendBookingNotifications } from '@/lib/booking-email';
 import { notifyRefundsForCharge, sendRefundNotification } from '@/lib/refund-email';
 
@@ -47,8 +47,12 @@ export async function POST(req: NextRequest) {
     if (inserted === false) {
       // A previous attempt may have completed payment but failed to deliver an
       // email. Re-run the idempotent notification service on duplicate events.
-      if ((event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') && event.data.object.payment_status === 'paid' && event.data.object.metadata?.kind !== 'reschedule_fee') {
-        await notifyForSession(event.data.object);
+      if ((event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') && event.data.object.payment_status === 'paid') {
+        if (event.data.object.metadata?.kind === 'reschedule_fee') await applyPaidMove(event.data.object);
+        else await notifyForSession(event.data.object);
+      }
+      if (event.type === 'checkout.session.expired' && event.data.object.metadata?.kind === 'reschedule_fee') {
+        await handleCheckoutExpired(event.data.object);
       }
       if (event.type === 'charge.refunded') {
         await handleChargeRefunded(event.data.object);
@@ -102,7 +106,7 @@ export async function POST(req: NextRequest) {
 
 async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
   if (session.payment_status !== 'paid') return;
-  const kind = session.metadata?.kind;
+  if (session.metadata?.kind === 'reschedule_fee') return applyPaidMove(session);
   const supabase = getAnonSupabase();
 
   const paymentIntentId = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id ?? null;
@@ -120,13 +124,6 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
     }
   }
 
-  if (kind === 'reschedule_fee') {
-    // Apply the stashed reschedule after fee payment.
-    const { error } = await supabase.rpc('complete_paid_reschedule', { p_session_id: session.id });
-    if (error) console.error('[webhook] complete_paid_reschedule failed', error.message);
-    return;
-  }
-
   // Default: booking payment.
   const { error } = await supabase.rpc('mark_booking_paid', {
     p_session_id: session.id,
@@ -138,6 +135,19 @@ async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
   }
 
   await notifyForSession(session);
+}
+
+// A recorded Stripe event may have failed after receipt. Retry the reserved
+// move on redelivery. A completed move already cleared its session ID.
+async function applyPaidMove(session: Stripe.Checkout.Session) {
+  const { error } = await getAnonSupabase().rpc('complete_paid_reschedule', { p_session_id: session.id });
+  if (!error) return;
+  if (error.message.includes('BOOKING_NOT_FOUND') && session.metadata?.booking_id) {
+    const { data } = await getAdminSupabase().from('bookings').select('date,start_minutes')
+      .eq('id', session.metadata.booking_id).maybeSingle();
+    if (data && data.date === session.metadata.new_date && String(data.start_minutes) === session.metadata.new_start_minutes) return;
+  }
+  throw new Error('Paid move needs review. Check the reserved time before releasing it.');
 }
 
 async function notifyForSession(session: Stripe.Checkout.Session) {
@@ -157,11 +167,13 @@ async function handleCheckoutExpired(session: Stripe.Checkout.Session) {
   const kind = session.metadata?.kind;
   if (kind === 'reschedule_fee') {
     // Clear the pending reschedule; the booking stays on its original slot.
-    await supabase.from('bookings').update({
+    if (!session.metadata?.booking_id) throw new Error('Missing reschedule booking');
+    const { error } = await getAdminSupabase().from('bookings').update({
       pending_reschedule_date: null,
       pending_reschedule_start_minutes: null,
       reschedule_session_id: null,
-    }).eq('reschedule_session_id', session.id);
+    }).eq('id',session.metadata.booking_id).eq('reschedule_session_id', session.id);
+    if (error) throw new Error('Could not release expired reschedule hold');
     return;
   }
   const { error } = await supabase.rpc('mark_booking_payment_failed', { p_session_id: session.id });

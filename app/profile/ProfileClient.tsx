@@ -139,12 +139,12 @@ function Profile() {
   useEffect(() => { loadBookings(); }, [loadBookings]);
 
   // After a paid reschedule, Stripe bounces back here with ?reschedule=success.
-  // The initial load above already fetches the applied date.
+  // The verified webhook can arrive after the browser returns.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const mode = params.get('reschedule');
     if (mode === 'success') {
-      setActionNotice('Reschedule fee received. Your booking has been moved.');
+      setActionNotice('Check the date below to confirm your new time. If it hasn’t updated yet, refresh in a moment.');
       window.history.replaceState({}, '', '/profile');
     } else if (mode === 'cancelled') {
       setActionError('Reschedule cancelled — your original booking is unchanged.');

@@ -122,7 +122,11 @@ export async function POST(
       try {
         await stripe.checkout.sessions.expire(session.id);
       } catch {}
-      return NextResponse.json({ error: stashErr.message }, { status: 500 });
+      if (stashErr.message.includes('NO_AVAILABILITY'))
+        return NextResponse.json({ error: 'That time is no longer available. Please choose a different time.' }, { status: 409 });
+      if (stashErr.message.includes('RESCHEDULE_IN_PROGRESS'))
+        return NextResponse.json({ error: 'A reschedule payment is already pending. Finish it or wait for it to expire.' }, { status: 409 });
+      return NextResponse.json({ error: 'Could not reserve that time.' }, { status: 500 });
     }
 
     return NextResponse.json({ mode: 'paid', feeCents, url: session.url, sessionId: session.id });
