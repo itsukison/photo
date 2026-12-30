@@ -1,6 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import ProfileSkeleton, { BookingsSkeleton, PolicySkeleton } from './ProfileSkeleton';
+import { LoadError, TimeSlotsSkeleton } from '@/components/ui/Skeleton';
 import { useAuth } from '@/lib/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { Calendar, MapPin, ChevronDown, X, AlertTriangle, RefreshCw } from 'lucide-react';
@@ -66,7 +68,14 @@ async function authedFetch(input: RequestInfo, init?: RequestInit): Promise<Resp
 }
 
 export default function ProfilePage() {
+  const { user, loading } = useAuth();
+  if (loading) return <ProfileSkeleton />;
+  return <Profile key={user?.id} />;
+}
+
+function Profile() {
   const { user, signOut } = useAuth();
+  const [bookingsFailed, setBookingsFailed] = useState(false);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -76,14 +85,15 @@ export default function ProfilePage() {
   const [rescheduleBusyId, setRescheduleBusyId] = useState<string | null>(null);
   const [rescheduleOpenId, setRescheduleOpenId] = useState<string | null>(null);
   const [rescheduleDate, setRescheduleDate] = useState<Date | null>(null);
-  const [rescheduleSlots, setRescheduleSlots] = useState<string[]>([]);
-  const [rescheduleSlotsLoading, setRescheduleSlotsLoading] = useState(false);
+  const [rescheduleSlots, setRescheduleSlots] = useState<string[] | null>();
+  const slotRequest = useRef<AbortController | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
   const loadBookings = useCallback(async () => {
     if (!user) return;
     setLoading(true);
+    setBookingsFailed(false);
     // Auto-cancel pending_payment bookings whose 30-minute hold has passed,
     // so they don't linger in the customer's profile. RPC is idempotent and
     // scoped server-side; we don't await its result for UI purposes.
@@ -98,7 +108,7 @@ export default function ProfilePage() {
       .eq('tourist_id', user.id)
       .order('date', { ascending: false });
     if (error) {
-      console.error('Failed to fetch bookings:', error.message);
+      setBookingsFailed(true);
       setLoading(false);
       return;
     }
@@ -129,28 +139,32 @@ export default function ProfilePage() {
   useEffect(() => { loadBookings(); }, [loadBookings]);
 
   // After a paid reschedule, Stripe bounces back here with ?reschedule=success.
-  // Reload to pick up the applied date.
+  // The initial load above already fetches the applied date.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const mode = params.get('reschedule');
     if (mode === 'success') {
       setActionNotice('Reschedule fee received. Your booking has been moved.');
-      loadBookings();
       window.history.replaceState({}, '', '/profile');
     } else if (mode === 'cancelled') {
       setActionError('Reschedule cancelled — your original booking is unchanged.');
       window.history.replaceState({}, '', '/profile');
     }
-  }, [loadBookings]);
+  }, []);
 
   const fetchPolicy = useCallback(async (id: string) => {
-    const res = await authedFetch(`/api/bookings/${id}/policy`);
-    if (!res.ok) {
-      setPolicyMap((prev) => ({ ...prev, [id]: null }));
-      return;
+    setPolicyMap(prev => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    try {
+      const res = await authedFetch(`/api/bookings/${id}/policy`);
+      const policy: Policy | null = res.ok ? await res.json() : null;
+      setPolicyMap(prev => ({ ...prev, [id]: policy }));
+    } catch {
+      setPolicyMap(prev => ({ ...prev, [id]: null }));
     }
-    const p = (await res.json()) as Policy;
-    setPolicyMap((prev) => ({ ...prev, [id]: p }));
   }, []);
 
   const handleExpand = (id: string) => {
@@ -237,7 +251,7 @@ export default function ProfilePage() {
   const openReschedule = (id: string) => {
     setRescheduleOpenId(id);
     setRescheduleDate(null);
-    setRescheduleSlots([]);
+    setRescheduleSlots(undefined);
     setActionError(null);
   };
 
@@ -248,19 +262,18 @@ export default function ProfilePage() {
   }, []);
 
   const loadRescheduleSlots = async (bookingId: string, date: Date) => {
-    setRescheduleSlotsLoading(true);
-    setRescheduleSlots([]);
+    // Rapid date changes must not replace the new day's skeleton with old times.
+    slotRequest.current?.abort();
+    const request = new AbortController();
+    slotRequest.current = request;
+    setRescheduleSlots(undefined);
+    setActionError(null);
     try {
-      const res = await authedFetch(`/api/bookings/${bookingId}/reschedule-slots?date=${format(date, 'yyyy-MM-dd')}`);
-      if (!res.ok) {
-        const payload = await res.json().catch(() => ({})) as { error?: string };
-        setActionError(payload.error ?? 'Failed to load availability.');
-        return;
-      }
-      const { slots } = (await res.json()) as { slots: string[] };
-      setRescheduleSlots(slots);
-    } finally {
-      setRescheduleSlotsLoading(false);
+      const res = await authedFetch(`/api/bookings/${bookingId}/reschedule-slots?date=${format(date, 'yyyy-MM-dd')}`, { signal: request.signal });
+      const slots = res.ok ? (await res.json()).slots : null;
+      if (!request.signal.aborted) setRescheduleSlots(Array.isArray(slots) ? slots : null);
+    } catch {
+      if (!request.signal.aborted) setRescheduleSlots(null);
     }
   };
 
@@ -338,7 +351,9 @@ export default function ProfilePage() {
         <h2 className="text-2xl font-medium tracking-tight mb-6 md:mb-8">Your Bookings</h2>
 
         {loading ? (
-          <div className="text-center py-24 text-gray-400 font-medium">Loading bookings…</div>
+          <BookingsSkeleton />
+        ) : bookingsFailed ? (
+          <LoadError label="Couldn’t load bookings" retry={loadBookings} />
         ) : bookings.length === 0 ? (
           <div className="text-center py-24 text-gray-400 font-medium">No bookings found.</div>
         ) : (
@@ -461,8 +476,10 @@ export default function ProfilePage() {
                                 <p className="text-sm text-gray-500 font-medium">This booking has been cancelled.</p>
                               ) : booking.rawStatus === 'completed' ? (
                                 <p className="text-sm text-gray-500 font-medium">Session completed. Thank you!</p>
-                              ) : !policy ? (
-                                <p className="text-sm text-gray-500 font-medium">Loading policy…</p>
+                              ) : policy === undefined ? (
+                                <PolicySkeleton />
+                              ) : policy === null ? (
+                                <LoadError label="Couldn’t load policy" retry={() => fetchPolicy(booking.id)} />
                               ) : (
                                 <div className="space-y-3">
                                   <div className="p-3 rounded-xl bg-white border border-black/5 text-xs text-gray-600 leading-relaxed">
@@ -536,8 +553,10 @@ export default function ProfilePage() {
 
                                   {rescheduleDate && (
                                     <div className="mt-2">
-                                      {rescheduleSlotsLoading ? (
-                                        <p className="text-sm text-gray-500 font-medium">Checking availability…</p>
+                                      {rescheduleSlots === undefined ? (
+                                        <TimeSlotsSkeleton reschedule />
+                                      ) : rescheduleSlots === null ? (
+                                        <LoadError label="Couldn’t load times" retry={() => loadRescheduleSlots(booking.id, rescheduleDate)} />
                                       ) : rescheduleSlots.length === 0 ? (
                                         <p className="text-sm text-gray-500 font-medium">No photographers available on this date. Please pick another.</p>
                                       ) : (

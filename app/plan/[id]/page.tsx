@@ -21,6 +21,9 @@ const planImages: Record<PlanSlug, string> = {
   couple: '/coupleproposal.jpg',
 };
 
+// Reject unknown URLs before a streaming loading boundary sends a 200.
+export const dynamicParams = false;
+
 export function generateStaticParams() {
   return PLANS.map((plan) => ({ id: plan.slug }));
 }

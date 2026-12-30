@@ -1,5 +1,6 @@
+import LocationsHeader from './LocationsHeader';
 import type { Metadata } from 'next';
-import Image from 'next/image';
+import Image from '@/components/ui/StudioImage';
 import Link from 'next/link';
 import JsonLd from '@/components/JsonLd';
 import { guidePath } from '@/lib/guides';
@@ -36,17 +37,7 @@ export default function LocationsIndex() {
   return (
     <>
       <main className="min-h-screen bg-[#fcfcfc] text-black selection:bg-black selection:text-white pt-24 md:pt-32 pb-16 md:pb-24">
-        <header className="px-4 md:px-12 max-w-[1400px] mx-auto">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-notion-text-muted mb-4">
-            Tokyo / Locations
-          </p>
-          <h1 className="text-[clamp(32px,5.2vw,60px)] leading-[1.02] font-medium tracking-tight text-black max-w-3xl">
-            Where we shoot in Tokyo.
-          </h1>
-          <p className="mt-6 max-w-2xl text-[17px] md:text-xl leading-relaxed text-notion-text-muted">
-            Book Shibuya or Shinjuku online at no extra cost. For Harajuku, Asakusa, Akihabara or Ginza, ask us to confirm pricing and availability before you book.
-          </p>
-        </header>
+        <LocationsHeader />
 
         <section className="mt-14 md:mt-20 px-4 md:px-12 max-w-[1400px] mx-auto">
           <ul className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">

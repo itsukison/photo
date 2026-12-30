@@ -1,10 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { format, addDays, startOfDay, startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, isSameMonth, isSameDay, isBefore, addMonths, subMonths } from 'date-fns';
+import { format } from 'date-fns';
+import { dayKey, firstBookingDay } from '@/lib/date-availability';
+import DateTimePicker from './DateTimePicker';
+import { getSlots } from './getSlots';
 import { ChevronRight, ChevronLeft, Check, Calendar as CalendarIcon, MapPin, Users } from 'lucide-react';
-import Link from 'next/link';
+import BookingSkeleton, { bookingHeader, bookingLayout, bookingWidth, CancelLink, OptionsSkeleton } from './BookingSkeleton';
+import { LoadError } from '@/components/ui/Skeleton';
 import { Location, Addon, fetchLocations, fetchAddons } from '@/lib/data';
 import { PLANS, type Plan } from '@/lib/plans';
 import { supabase } from '@/lib/supabase';
@@ -260,7 +264,7 @@ function clampStepForState(step: number, isAuthenticated: boolean, booking: Book
   }
   maxAllowed = STEP_DATETIME;
 
-  if (!booking.date || !booking.time) {
+  if (!booking.date || booking.date < firstBookingDay() || !booking.time) {
     return Math.min(Math.max(step, STEP_PLAN), maxAllowed);
   }
   maxAllowed = STEP_CLIENT_INFO;
@@ -272,21 +276,35 @@ function clampStepForState(step: number, isAuthenticated: boolean, booking: Book
   return Math.min(Math.max(step, STEP_PLAN), maxAllowed);
 }
 
+// Each list can finish or fail independently. Only the affected step waits.
+function useOptions<T>(fetchOptions: () => Promise<T[]>) {
+  const [options, setOptions] = useState<T[] | null>();
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let current = true;
+    fetchOptions().then(
+      items => { if (current) setOptions(items); },
+      () => { if (current) setOptions(null); },
+    );
+    return () => { current = false; };
+  }, [fetchOptions, attempt]);
+  return [options, () => {
+    setOptions(undefined);
+    setAttempt(value => value + 1);
+  }] as const;
+}
+
 export default function BookPage() {
   const { user, loading: authLoading, signIn, signUp } = useAuth();
 
   const [step, setStep] = useState(STEP_AUTH);
   const [booking, setBooking] = useState<BookingState>(INITIAL_STATE);
-  const [locations, setLocations] = useState<Location[]>([]);
-  const [addonList, setAddonList] = useState<Addon[]>([]);
-  const [availableSlots, setAvailableSlots] = useState<string[]>([]);
-  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [locations, retryLocations] = useOptions(fetchLocations);
+  const [addonList, retryAddons] = useOptions(fetchAddons);
+  const [retry, setRetry] = useState(0);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [hasHydratedDraft, setHasHydratedDraft] = useState(false);
-
-  // Calendar State
-  const [currentMonth, setCurrentMonth] = useState<Date>(startOfMonth(addDays(startOfDay(new Date()), 2)));
 
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signup');
   const [authEmail, setAuthEmail] = useState('');
@@ -405,31 +423,15 @@ export default function BookPage() {
     });
   }, [authLoading, hasHydratedDraft, user, booking]);
 
-  const clearAvailableSlots = useCallback(() => {
-    setAvailableSlots([]);
-  }, []);
-
   useEffect(() => {
-    Promise.all([fetchLocations(), fetchAddons()])
-      .then(([loadedLocations, loadedAddons]) => {
-        setLocations(loadedLocations);
-        setAddonList(loadedAddons);
-      })
-      .catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     hydrateFromDraft();
   }, [hydrateFromDraft]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     syncClientInfoFromUser();
   }, [syncClientInfoFromUser]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     enforceStepBounds();
   }, [enforceStepBounds]);
 
@@ -449,50 +451,44 @@ export default function BookPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, hasHydratedDraft, user]);
 
+  // Recheck the exact selection (including restored drafts) independently of
+  // calendar previews. A late response must never validate a different choice.
+  const selectedDay = booking.date && booking.date >= firstBookingDay() ? dayKey(booking.date) : null;
+  const locationId = booking.location?.id;
+  const minutes = (booking.plan?.duration ?? 0) + booking.extraDuration;
+  const userId = user?.id;
+  const selection = useMemo(() => ({ userId, selectedDay, locationId, minutes, time: booking.time, retry }),
+    [userId, selectedDay, locationId, minutes, booking.time, retry]);
+  const [checked, setChecked] = useState<{ selection: typeof selection; slots: string[] | null }>();
+  const selectedSlots = checked?.selection === selection ? checked.slots : undefined;
+
   useEffect(() => {
-    if (!user || !booking.date || !booking.location || !booking.plan) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      clearAvailableSlots();
-      return;
-    }
-
-    const { plan, location, date, time: initialTime } = booking;
-    const totalMinutes = plan.duration + booking.extraDuration;
-    const dateStr = format(date, 'yyyy-MM-dd');
-    const locationId = location.id;
-
-    setSlotsLoading(true);
-    let cancelled = false;
-
-    (async () => {
-      const { data, error } = await supabase.rpc('get_available_slots', {
-        p_date: dateStr,
-        p_location_id: locationId,
-        p_plan_duration_minutes: totalMinutes,
+    const { userId, selectedDay, locationId, minutes, time } = selection;
+    if (!userId || !selectedDay || !locationId || !minutes) return;
+    const controller = new AbortController();
+    getSlots(selectedDay, locationId, minutes, controller.signal)
+      .catch(() => null)
+      .then(slots => {
+        if (controller.signal.aborted) return;
+        setChecked({ selection, slots });
+        if (slots && time && !slots.includes(time)) {
+          setBooking(prev => ({ ...prev, time: null }));
+        }
+        if (!slots && time) {
+          // A restored draft may already be on a later step. Keep its choice
+          // for retry, but don't let an unchecked time proceed to payment.
+          setStep(current => Math.min(current, STEP_DATETIME));
+        }
       });
-
-      if (cancelled) return;
-
-      const slots = error ? [] : ((data as string[] | null) ?? []);
-      setAvailableSlots(slots);
-
-      if (initialTime && !slots.includes(initialTime)) {
-        setBooking((prev) => ({ ...prev, time: null }));
-      }
-
-      setSlotsLoading(false);
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user, booking.date, booking.location, booking.plan, booking.extraDuration, booking.time, clearAvailableSlots]);
+    return () => controller.abort();
+  }, [selection]);
 
   const nextStep = () => {
     setStep((currentStep) => clampStepForState(currentStep + 1, Boolean(user), booking));
   };
 
   const prevStep = () => {
+    if (step === STEP_GROUP_SIZE) setRetry(value => value + 1);
     setStep((currentStep) => {
       const minStep = user ? STEP_PLAN : STEP_AUTH;
       return Math.max(currentStep - 1, minStep);
@@ -605,7 +601,7 @@ export default function BookPage() {
   };
 
   const handleProceedToPayment = async () => {
-    if (submitting) return;
+    if (submitting || !booking.time || !selectedSlots?.includes(booking.time)) return;
     if (!booking.plan || !booking.location || !booking.date || !booking.time) {
       setSubmitError('Missing booking details.');
       return;
@@ -817,208 +813,72 @@ export default function BookPage() {
   const renderStepLocation = () => (
     <div className="space-y-4">
       <h2 className={stepTitleClass}>Choose Location</h2>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {locations.map((location) => (
-          <div
-            key={location.id}
-            onClick={() => {
-              if (location.isComingSoon) return;
-              updateBooking({ location, date: null, time: null, extraDuration: 0 });
-            }}
-            className={`p-4 border rounded-lg transition-all ${
-              location.isComingSoon
-                ? 'opacity-60 grayscale-[0.3] cursor-not-allowed bg-gray-50 border-black/5'
-                : booking.location?.id === location.id
-                  ? 'border-black bg-black/5 cursor-pointer'
-                  : 'border-black/10 hover:bg-black/5 bg-white cursor-pointer'
-            }`}
-          >
-            <div className="flex justify-between items-start">
-              <div className="flex flex-col gap-1">
-                <span className="font-medium flex items-center gap-2 text-black">
-                  <MapPin size={16} /> {location.name}
+      {locations === undefined ? <OptionsSkeleton locations /> : locations === null ? (
+        <LoadError label="Couldn’t load locations" retry={retryLocations} />
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {locations.map((location) => (
+            <div
+              key={location.id}
+              onClick={() => {
+                if (location.isComingSoon) return;
+                updateBooking({ location, date: null, time: null, extraDuration: 0 });
+              }}
+              className={`p-4 border rounded-lg transition-all ${
+                location.isComingSoon
+                  ? 'opacity-60 grayscale-[0.3] cursor-not-allowed bg-gray-50 border-black/5'
+                  : booking.location?.id === location.id
+                    ? 'border-black bg-black/5 cursor-pointer'
+                    : 'border-black/10 hover:bg-black/5 bg-white cursor-pointer'
+              }`}
+            >
+              <div className="flex justify-between items-start">
+                <div className="flex flex-col gap-1">
+                  <span className="font-medium flex items-center gap-2 text-black">
+                    <MapPin size={16} /> {location.name}
+                    {location.isComingSoon && (
+                      <span className="ml-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-700 text-[9px] font-semibold uppercase tracking-wider whitespace-nowrap">
+                        Coming Soon
+                      </span>
+                    )}
+                  </span>
                   {location.isComingSoon && (
-                    <span className="ml-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-700 text-[9px] font-semibold uppercase tracking-wider whitespace-nowrap">
-                      Coming Soon
+                    <span className="text-[10px] font-semibold text-amber-600/80 uppercase tracking-tight">
+                      Summer Season
                     </span>
                   )}
+                </div>
+                <span className={`text-sm font-medium ${location.isComingSoon ? 'text-gray-400' : 'text-gray-500'}`}>
+                  {location.isComingSoon ? '—' : location.surcharge > 0 ? `+$${location.surcharge}` : 'Included'}
                 </span>
-                {location.isComingSoon && (
-                  <span className="text-[10px] font-semibold text-amber-600/80 uppercase tracking-tight">
-                    Summer Season
-                  </span>
-                )}
               </div>
-              <span className={`text-sm font-medium ${location.isComingSoon ? 'text-gray-400' : 'text-gray-500'}`}>
-                {location.isComingSoon ? '—' : location.surcharge > 0 ? `+$${location.surcharge}` : 'Included'}
-              </span>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
       <div className={actionRowClass}>
-        <button onClick={nextStep} disabled={!booking.location} className={actionBtnDisabledClass}>
+        <button onClick={nextStep} disabled={!locations || !booking.location} className={actionBtnDisabledClass}>
           Continue
         </button>
       </div>
     </div>
   );
 
-  const renderStepDateTime = () => {
-    const today = startOfDay(new Date());
-    const minDate = addDays(today, 2); // 48 hours notice
-
-    const monthStart = startOfMonth(currentMonth);
-    const monthEnd = endOfMonth(monthStart);
-    const startDate = startOfWeek(monthStart);
-    const endDate = endOfWeek(monthEnd);
-
-    const dateFormat = "MMMM yyyy";
-    const days = eachDayOfInterval({
-        start: startDate,
-        end: endDate
-    });
-
-    const nextMonth = () => setCurrentMonth(addMonths(currentMonth, 1));
-    const prevMonth = () => setCurrentMonth(subMonths(currentMonth, 1));
-
-    return (
-      <div className="space-y-6">
-        <div>
-          <h2 className={stepTitleClass}>Schedule Session</h2>
-          <p className="text-sm text-gray-500 font-medium mb-4 md:mb-6">Bookings require at least 48 hours notice.</p>
-        </div>
-
-        <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-start">
-          <div className="w-full md:w-1/2 shrink-0">
-            <h3 className="font-semibold mb-3 text-black text-base">Select Date</h3>
-            <div className="w-full p-4 md:p-6 border border-black/10 rounded-xl bg-white select-none shadow-sm">
-            {/* Header */}
-            <div className="flex justify-between items-center mb-6">
-              <button 
-                type="button" 
-                onClick={prevMonth}
-                className="p-2 border border-black/10 rounded-md hover:bg-black/5 transition-colors text-black"
-              >
-                <ChevronLeft size={20} />
-              </button>
-              <div className="font-bold text-lg md:text-xl text-black">
-                {format(currentMonth, dateFormat)}
-              </div>
-              <button 
-                type="button" 
-                onClick={nextMonth}
-                className="p-2 border border-black/10 rounded-md hover:bg-black/5 transition-colors text-black"
-              >
-                <ChevronRight size={20} />
-              </button>
-            </div>
-            
-            {/* Days of Week */}
-            <div className="grid grid-cols-7 gap-1 md:gap-2 mb-2 text-center">
-              {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(day => (
-                <div key={day} className="text-xs font-bold text-gray-400 uppercase tracking-wider">
-                  {day}
-                </div>
-              ))}
-            </div>
-
-            {/* Days Grid */}
-            <div className="grid grid-cols-7 gap-1 md:gap-2">
-              {days.map(day => {
-                const isSelected = booking.date && isSameDay(day, booking.date);
-                const isCurrentMonth = isSameMonth(day, monthStart);
-                const isPast = isBefore(day, minDate);
-
-                return (
-                  <div
-                    key={day.toISOString()}
-                    onClick={() => {
-                        if (!isPast) {
-                            updateBooking({ date: day, time: null, extraDuration: 0 });
-                        }
-                    }}
-                    className={`
-                      aspect-square flex flex-col items-center justify-center rounded-lg text-sm md:text-base font-semibold transition-all
-                      ${!isCurrentMonth ? 'text-gray-300' : ''}
-                      ${isPast ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'}
-                      ${isSelected ? 'bg-black text-white shadow-md scale-105' : (!isPast ? 'hover:bg-black/10 text-black' : 'text-gray-400')}
-                    `}
-                  >
-                    {format(day, 'd')}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-          </div>
-
-          {booking.date && (
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="w-full md:w-1/2">
-              <h3 className="font-semibold mb-3 text-black text-base">Select Time</h3>
-            {slotsLoading ? (
-              <div className="p-8 text-center text-sm text-gray-500 font-medium border border-black/5 rounded-xl bg-white shadow-sm">Checking availability…</div>
-            ) : availableSlots.length === 0 ? (
-              <div className="p-8 text-center text-sm text-gray-500 font-medium border border-black/5 rounded-xl bg-white shadow-sm">
-                No photographers available for this date and location. Please pick another date.
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 md:gap-3">
-                {availableSlots.map((timeOption) => (
-                  <div
-                    key={timeOption}
-                    onClick={() => updateBooking({ time: timeOption })}
-                    className={`py-3 md:py-4 px-3 border rounded-xl cursor-pointer text-center transition-all text-sm md:text-base font-semibold ${booking.time === timeOption ? 'border-black bg-black text-white shadow-md scale-105' : 'border-black/10 hover:border-black/30 hover:bg-black/5 bg-white text-gray-700'}`}
-                  >
-                    {timeOption}
-                  </div>
-                ))}
-              </div>
-            )}
-            </motion.div>
-          )}
-        </div>
-
-        {booking.time && (
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="pt-6 border-t border-black/10">
-            <h3 className="font-medium mb-4 text-black text-lg">Need more time?</h3>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between p-4 border border-black/10 rounded-lg bg-white gap-4">
-              <div className="pr-2">
-                <div className="font-medium text-black text-sm">Extend Session</div>
-                <div className="text-xs text-gray-500">+$100 per 30 mins</div>
-              </div>
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => updateBooking({ extraDuration: Math.max(0, booking.extraDuration - 30) })}
-                  className="w-8 h-8 flex items-center justify-center border border-black/10 rounded-md hover:bg-black/5 text-black transition-colors"
-                >
-                  -
-                </button>
-                <span className="w-12 text-center text-sm font-medium text-black">+{booking.extraDuration}m</span>
-                <button
-                  onClick={() => updateBooking({ extraDuration: booking.extraDuration + 30 })}
-                  className="w-8 h-8 flex items-center justify-center border border-black/10 rounded-md hover:bg-black/5 text-black transition-colors"
-                >
-                  +
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        )}
-
-        <div className={actionRowClass}>
-          <button
-            onClick={nextStep}
-            disabled={!booking.date || !booking.time}
-            className={actionBtnDisabledClass}
-          >
-            Continue
-          </button>
-        </div>
-      </div>
-    );
-  };
+  const renderStepDateTime = () => user && booking.plan && booking.location && (
+    <DateTimePicker
+      key={JSON.stringify([user.id, booking.location.id, booking.plan.slug])}
+      locationId={booking.location.id}
+      duration={booking.plan.duration}
+      date={selectedDay ? booking.date : null}
+      time={selectedDay ? booking.time : null}
+      extraDuration={selectedDay ? booking.extraDuration : 0}
+      selectedSlots={selectedSlots}
+      retrySelection={() => setRetry(value => value + 1)}
+      update={updateBooking}
+      onContinue={nextStep}
+    />
+  );
 
   const renderStepGroupSize = () => (
     <div className="space-y-4">
@@ -1077,7 +937,9 @@ export default function BookPage() {
       <div className="space-y-4">
         <h2 className={stepTitleClass}>Enhance Your Session</h2>
         <div className="space-y-3">
-          {addonList.map((addon) => {
+          {addonList === undefined ? <OptionsSkeleton /> : addonList === null ? (
+            <LoadError label="Couldn’t load extras" retry={retryAddons} />
+          ) : addonList.map((addon) => {
             const isSelected = booking.addons.some((selectedAddon) => selectedAddon.id === addon.id);
             return (
               <div
@@ -1313,7 +1175,7 @@ export default function BookPage() {
         <div className={actionRowClass}>
           <button
             onClick={handleProceedToPayment}
-            disabled={!booking.agreedToPolicy || submitting}
+            disabled={!booking.agreedToPolicy || submitting || !booking.time || !selectedSlots?.includes(booking.time)}
             className={actionBtnDisabledClass}
           >
             {submitting ? 'Redirecting…' : `Pay $${total} with Card`}
@@ -1345,11 +1207,13 @@ export default function BookPage() {
     }
   };
 
+  if (authLoading || !hasHydratedDraft) return <BookingSkeleton />;
+
   return (
-    <main className="min-h-screen bg-[#fcfcfc] pt-20 lg:pt-32 pb-20 md:pb-24 text-black selection:bg-black selection:text-white">
+    <main className={bookingLayout}>
       <h1 className="sr-only">Book a Tokyo photoshoot</h1>
-      <div className="w-full max-w-3xl mx-auto px-4 md:px-6">
-        <header className={`max-lg:bg-page fixed inset-x-0 top-0 z-40 grid min-h-(--mobile-header-height) grid-cols-[1fr_auto_1fr] items-center pt-[env(safe-area-inset-top)] lg:static lg:flex lg:min-h-0 lg:gap-4 lg:pt-0 ${step === STEP_DATETIME ? 'lg:mb-8' : 'lg:mb-12'}`}>
+      <div className={bookingWidth}>
+        <header className={`${bookingHeader} ${step === STEP_DATETIME ? 'lg:mb-8' : 'lg:mb-12'}`}>
           {step > (user ? STEP_PLAN : STEP_AUTH) && (
             <button aria-label="Previous step" onClick={prevStep} className="mobile-touch-target ml-[calc(.5rem+env(safe-area-inset-left))] w-11 justify-self-start rounded-full transition-colors hover:bg-black/5 lg:ml-0">
               <ChevronLeft size={22} aria-hidden />
@@ -1358,13 +1222,11 @@ export default function BookPage() {
           <div aria-live="polite" className="col-start-2 text-sm font-medium lg:text-base lg:text-gray-500">
             Step {step + 1} of {TOTAL_STEPS}
           </div>
-          <Link href="/" className="mobile-touch-target mr-[calc(1rem+env(safe-area-inset-right))] min-w-11 justify-self-end text-sm font-medium text-black/70 transition-colors hover:text-black lg:mr-0 lg:ml-auto lg:text-gray-500">
-            Cancel
-          </Link>
+          <CancelLink />
         </header>
 
         <div className="bg-[#fcfcfc]">
-          <AnimatePresence mode="wait">
+          <AnimatePresence initial={false} mode="wait">
             <motion.div
               key={step}
               initial={{ opacity: 0, y: 10 }}

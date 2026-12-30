@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Image from "next/image";
+import Image from "@/components/ui/StudioImage";
 import Link from "next/link";
-import { motion } from "motion/react";
+import { motion, type Variants, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 
 // Tokyo photography studio images — portrait/editorial style via picsum
@@ -62,29 +62,8 @@ const PHOTOS = [
 
 type Direction = "left" | "right";
 
-export const PhotoGallery = ({
-  animationDelay = 0.5,
-}: {
-  animationDelay?: number;
-}) => {
-  const [isVisible, setIsVisible] = useState(false);
-  const [isLoaded, setIsLoaded] = useState(false);
-
-  useEffect(() => {
-    const visibilityTimer = setTimeout(() => {
-      setIsVisible(true);
-    }, animationDelay * 1000);
-
-    const animationTimer = setTimeout(() => {
-      setIsLoaded(true);
-    }, (animationDelay + 0.4) * 1000);
-
-    return () => {
-      clearTimeout(visibilityTimer);
-      clearTimeout(animationTimer);
-    };
-  }, [animationDelay]);
-
+export const PhotoGallery = () => {
+  const reducedMotion = useReducedMotion();
   const containerVariants = {
     hidden: { opacity: 1 },
     visible: {
@@ -96,8 +75,7 @@ export const PhotoGallery = ({
     },
   };
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const photoVariants: any = {
+  const photoVariants: Variants = {
     hidden: () => ({ x: 0, y: 0, rotate: 0, scale: 1 }),
     visible: (custom: { x: string; y: string; order: number }) => ({
       x: custom.x,
@@ -131,17 +109,12 @@ export const PhotoGallery = ({
 
       {/* Photo fan */}
       <div className="relative mb-8 h-[350px] w-full items-center justify-center lg:flex">
-        <motion.div
-          className="hero-photos relative mx-auto flex w-full max-w-7xl justify-center"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: isVisible ? 1 : 0 }}
-          transition={{ duration: 0.4, ease: "easeOut" }}
-        >
+        <div className="hero-photos relative mx-auto flex w-full max-w-7xl justify-center">
           <motion.div
             className="relative flex w-full justify-center"
             variants={containerVariants}
-            initial="hidden"
-            animate={isLoaded ? "visible" : "hidden"}
+            initial={reducedMotion ? false : "hidden"}
+            animate="visible"
           >
             <div className="relative h-[220px] w-[220px]">
               {[...PHOTOS].reverse().map((photo) => (
@@ -163,7 +136,7 @@ export const PhotoGallery = ({
               ))}
             </div>
           </motion.div>
-        </motion.div>
+        </div>
       </div>
 
       {/* CTAs */}
@@ -246,6 +219,7 @@ export const Photo = ({
         <Image
           className="rounded-3xl object-cover"
           fill
+          sizes="220px"
           src={src}
           alt={alt}
           draggable={false}

@@ -1,10 +1,11 @@
 'use client';
 
-import Image from 'next/image';
+import Image from '@/components/ui/StudioImage';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 import { Search, Scan, Aperture, X, UserRound, ArrowUpRight } from 'lucide-react';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuth } from '@/lib/AuthContext';
 
 const destinations = [
@@ -18,14 +19,14 @@ function Brand({ onClick }: { onClick?: () => void }) {
   return (
     <Link href="/" aria-label="@ Studio ON home" onClick={onClick}
       className="mobile-touch-target gap-1.5 whitespace-nowrap rounded-sm active:opacity-60">
-      <Image src="/logo.png" width={32} height={32} alt="" className="size-8 object-contain" />
+      <Image src="/logo.png" width={32} height={32} alt="" className="size-8 object-contain data-pending:rounded-full" />
       <span className="text-[15px] font-semibold tracking-tight">Studio ON</span>
     </Link>
   );
 }
 
 function MobileNav() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const pathname = usePathname();
   const menu = useRef<HTMLDialogElement>(null);
   const menuContent = useRef<HTMLDivElement>(null);
@@ -94,10 +95,14 @@ function MobileNav() {
                 </Link>
               ))}
             </div>
-            <Link href={user ? '/profile' : bookingHref} onClick={closeMenu}
-              className="mx-1 flex min-h-14 items-center justify-between font-medium active:opacity-60">
-              {user ? <>Profile <UserRound size={19} aria-hidden /></> : <>Book a session <ArrowUpRight size={20} aria-hidden /></>}
-            </Link>
+            {loading ? (
+              <div className="mx-1 flex h-14 items-center"><Skeleton className="h-4 w-28 rounded-md" /></div>
+            ) : (
+              <Link href={user ? '/profile' : bookingHref} onClick={closeMenu}
+                className="mx-1 flex min-h-14 items-center justify-between font-medium active:opacity-60">
+                {user ? <>Profile <UserRound size={19} aria-hidden /></> : <>Book a session <ArrowUpRight size={20} aria-hidden /></>}
+              </Link>
+            )}
           </div>
         </div>
       </dialog>
@@ -106,7 +111,7 @@ function MobileNav() {
 }
 
 export default function Navbar() {
-  const { user, signOut } = useAuth();
+  const { user, signOut, loading } = useAuth();
 
   return (
     <>
@@ -144,7 +149,12 @@ export default function Navbar() {
 
         {/* Right Section */}
         <div className="flex items-center justify-end gap-4">
-          {user ? (
+          {loading ? (
+            <>
+              <Skeleton className="h-3.5 w-10 rounded-md" />
+              <Skeleton className="h-11 w-26 rounded-full" />
+            </>
+          ) : user ? (
             <>
               <Link href="/profile" className="mobile-touch-target text-sm font-medium text-black hover:text-gray-600 transition-colors">
                 Profile

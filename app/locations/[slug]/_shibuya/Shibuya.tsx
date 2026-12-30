@@ -1,4 +1,4 @@
-import Image from 'next/image';
+import Image from '@/components/ui/StudioImage';
 import Link from 'next/link';
 import { ArrowDown, ArrowRight, ArrowUpRight } from 'lucide-react';
 import FAQ from '@/components/FAQ';

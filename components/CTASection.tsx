@@ -6,7 +6,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { ImageTrail } from '@/components/ui/image-trail';
 import { motion, useReducedMotion } from 'motion/react';
 import { useIsMobile } from '@/hooks/use-mobile';
-import Image from 'next/image';
+import Image from '@/components/ui/StudioImage';
 
 const images = [
   '/crossing_yellow.JPG',

@@ -1,39 +1,15 @@
 'use client';
 
 import Gallery from '@/components/Gallery';
-import Preloader from '@/components/Preloader';
 import TestimonialsScroll from '@/components/TestimonialsScroll';
 import { PhotoGallery } from '@/components/ui/gallery';
 import { Play } from 'lucide-react';
-import Image from 'next/image';
+import Image from '@/components/ui/StudioImage';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useScroll, useTransform, motion } from 'motion/react';
 import { useIsMobile } from '@/hooks/use-mobile';
-
-interface MobileHeroLayer {
-  src: string;
-  alt: string;
-  className: string;
-}
-
-const MOBILE_HERO_LAYERS: MobileHeroLayer[] = [
-  {
-    src: '/crossingjeans1.JPG',
-    alt: 'Streetwear portrait at Shibuya Crossing during a Tokyo photoshoot',
-    className: 'left-1 top-10 w-[42vw] aspect-[3/4] rotate-[-7deg]',
-  },
-  {
-    src: '/redneonfriendship1.jpg',
-    alt: 'Friends portrait under Shinjuku neon at night',
-    className: 'left-[28vw] top-4 w-[42vw] aspect-[3/4] rotate-[4deg]',
-  },
-  {
-    src: '/coupleproposal.jpg',
-    alt: 'Couple portrait beneath neon lights during a cinematic Tokyo photoshoot',
-    className: 'right-1 top-12 w-[38vw] aspect-[3/4] rotate-[9deg]',
-  },
-];
+import { MOBILE_HERO_LAYERS } from './hero';
 
 function DesktopLanding() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -53,8 +29,7 @@ function DesktopLanding() {
   const videoContentOpacity = useTransform(scrollYProgress, [0.02, 0.2], [0, 1]);
 
   return (
-    <main className="min-h-screen bg-[#fcfcfc] text-notion-text selection:bg-notion-text selection:text-white">
-      <Preloader />
+    <div className="hidden md:block">
 
       {/* Cosmos-style Hero Section with Scroll Animation */}
       <div ref={containerRef} className="h-[250vh] relative">
@@ -64,7 +39,7 @@ function DesktopLanding() {
             style={{ opacity: heroOpacity, y: heroY }}
             className="absolute inset-0 flex flex-col items-center justify-center px-6 pt-[96px] max-lg:justify-center-safe max-lg:pt-16"
           >
-            <PhotoGallery animationDelay={1.8} />
+            <PhotoGallery />
           </motion.div>
 
           <motion.div
@@ -80,7 +55,6 @@ function DesktopLanding() {
               src="/signaturemain.jpg"
               alt="Cinematic Tokyo photoshoot reel — Shibuya Crossing editorial portrait"
               fill
-              priority
               className="object-cover"
               referrerPolicy="no-referrer"
               sizes="86vw"
@@ -147,54 +121,13 @@ function DesktopLanding() {
           </div>
         </div>
       </section>
-
-      <Gallery />
-
-      <TestimonialsScroll />
-    </main>
+    </div>
   );
 }
 
 function MobileLanding() {
-  const stickyCtaStopRef = useRef<HTMLDivElement>(null);
-  const [hasScrolledPastHero, setHasScrolledPastHero] = useState(false);
-  const [isNearCta, setIsNearCta] = useState(false);
-
-  useEffect(() => {
-    // Cross-page links can hit the desktop gallery before the mobile layout mounts.
-    if (window.location.hash === '#plans') {
-      document.getElementById('plans')?.scrollIntoView();
-    }
-
-    const onScroll = () => {
-      setHasScrolledPastHero(window.scrollY > window.innerHeight * 0.7);
-    };
-
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
-  useEffect(() => {
-    if (!stickyCtaStopRef.current) return;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        setIsNearCta(entry.isIntersecting);
-      },
-      { rootMargin: '-25% 0px -25% 0px' }
-    );
-
-    observer.observe(stickyCtaStopRef.current);
-    return () => observer.disconnect();
-  }, []);
-
-  const showStickyCta = hasScrolledPastHero && !isNearCta;
-
   return (
-    <main className="min-h-screen bg-[#fcfcfc] text-notion-text selection:bg-notion-text selection:text-white md:hidden">
-      <Preloader />
-
+    <div className="md:hidden">
       <section className="relative -mt-[env(safe-area-inset-top)] min-h-[100svh] overflow-hidden flex flex-col justify-center px-4 pb-10 pt-[calc(5rem+env(safe-area-inset-top))]">
         <p className="relative z-10 text-center text-[11px] font-semibold uppercase tracking-[0.24em] text-black/45">@ Studio ON · Tokyo</p>
         <h1 className="relative z-10 mx-auto mt-4 max-w-[16ch] text-center text-[clamp(2.25rem,10vw,3.8rem)] font-medium leading-[0.95] tracking-tight text-black">
@@ -206,12 +139,8 @@ function MobileLanding() {
 
         <div className="relative mt-6 h-[40svh] min-h-[250px]">
           {MOBILE_HERO_LAYERS.map((layer) => (
-            <motion.div
+            <div
               key={layer.src}
-              initial={{ opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-10% 0px -10% 0px' }}
-              transition={{ duration: 0.7, ease: 'easeOut' }}
               className={`absolute overflow-hidden rounded-[28px] border border-black/10 bg-white shadow-[0_16px_48px_rgba(0,0,0,0.16)] ${layer.className}`}
             >
               <Image
@@ -221,8 +150,9 @@ function MobileLanding() {
                 className="object-cover"
                 referrerPolicy="no-referrer"
                 sizes="50vw"
+                fetchPriority="high"
               />
-            </motion.div>
+            </div>
           ))}
         </div>
 
@@ -297,10 +227,48 @@ function MobileLanding() {
           </div>
         </div>
       </section>
+    </div>
+  );
+}
 
-      <Gallery />
-      <TestimonialsScroll />
+function MobileBookingLink() {
+  const stickyCtaStopRef = useRef<HTMLDivElement>(null);
+  const [hasScrolledPastHero, setHasScrolledPastHero] = useState(false);
+  const [isNearCta, setIsNearCta] = useState(false);
 
+  useEffect(() => {
+    // Align the anchor after the responsive gallery has measured its cards.
+    if (window.location.hash === '#plans') {
+      document.getElementById('plans')?.scrollIntoView();
+    }
+
+    const onScroll = () => {
+      setHasScrolledPastHero(window.scrollY > window.innerHeight * 0.7);
+    };
+
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!stickyCtaStopRef.current) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsNearCta(entry.isIntersecting);
+      },
+      { rootMargin: '-25% 0px -25% 0px' }
+    );
+
+    observer.observe(stickyCtaStopRef.current);
+    return () => observer.disconnect();
+  }, []);
+
+  const showStickyCta = hasScrolledPastHero && !isNearCta;
+
+  return (
+    <>
       <div ref={stickyCtaStopRef} className="h-px" aria-hidden />
 
       {showStickyCta && (
@@ -315,16 +283,22 @@ function MobileLanding() {
           </div>
         </div>
       )}
-    </main>
+    </>
   );
 }
 
 export default function HomeClient() {
   const isMobile = useIsMobile();
 
-  if (isMobile) {
-    return <MobileLanding />;
-  }
-
-  return <DesktopLanding />;
+  // CSS picks the correct first paint before matchMedia resolves. Keep just
+  // the active layout mounted once we know the viewport.
+  return (
+    <main className="min-h-screen bg-page text-notion-text selection:bg-notion-text selection:text-white">
+      {isMobile !== false && <MobileLanding />}
+      {isMobile !== true && <DesktopLanding />}
+      <Gallery />
+      <TestimonialsScroll />
+      {isMobile && <MobileBookingLink />}
+    </main>
+  );
 }

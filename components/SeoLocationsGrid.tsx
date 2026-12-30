@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import Image from 'next/image';
+import Image from '@/components/ui/StudioImage';
 import { LOCATIONS } from '@/lib/locations-content';
 
 // Internal-linking grid that surfaces every /locations/[slug] page from

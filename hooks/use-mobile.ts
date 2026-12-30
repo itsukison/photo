@@ -15,7 +15,7 @@ export function useViewportBreakpoint(maxWidth: number) {
     return () => mql.removeEventListener('change', onChange);
   }, [maxWidth]);
 
-  return !!matches;
+  return matches;
 }
 
 export function useIsMobile() {

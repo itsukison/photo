@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Image from 'next/image';
+import Image from '@/components/ui/StudioImage';
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import e from '@/components/editorial/editorial.module.css';

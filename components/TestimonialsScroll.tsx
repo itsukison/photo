@@ -2,7 +2,7 @@
 
 import { useRef, useEffect, useState } from 'react';
 import { useScroll, useTransform, motion } from 'motion/react';
-import Image from 'next/image';
+import Image from '@/components/ui/StudioImage';
 import { cn } from '@/lib/utils';
 import { useIsMobile } from '@/hooks/use-mobile';
 

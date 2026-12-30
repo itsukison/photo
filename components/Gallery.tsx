@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import Image from 'next/image';
+import Image from '@/components/ui/StudioImage';
 import { PLANS } from '@/lib/plans';
 import Link from 'next/link';
 import { useIsMobile } from '@/hooks/use-mobile';

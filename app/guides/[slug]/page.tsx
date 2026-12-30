@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Image from 'next/image';
+import Image from '@/components/ui/StudioImage';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowDown, ArrowRight, ArrowUpRight } from 'lucide-react';
@@ -17,6 +17,9 @@ type Props = { params: Promise<{ slug: string }> };
 const heading = 'text-[clamp(28px,4vw,44px)] font-medium tracking-tight leading-[1.05]';
 const message = 'I’m planning a surprise proposal in Tokyo on [date] around [time]. We’ll be near [place]. Can we agree on a meeting point, a signal and a backup spot? Please reply via [safe contact method].';
 const email = `mailto:${STUDIO.email}?subject=Tokyo%20proposal&body=${encodeURIComponent(message)}`;
+
+// Reject unknown URLs before a streaming loading boundary sends a 200.
+export const dynamicParams = false;
 
 export function generateStaticParams() {
   return guides.map(({ id }) => ({ slug: guideSlugs[id] }));

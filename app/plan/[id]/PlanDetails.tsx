@@ -1,7 +1,7 @@
 import { guidePath, type GuideId } from '@/lib/guides';
 import { DELIVERY, type Plan } from '@/lib/plans';
 import Link from 'next/link';
-import Image from 'next/image';
+import Image from '@/components/ui/StudioImage';
 import { ArrowRight } from 'lucide-react';
 
 const planningLinks: Record<Plan['slug'], [GuideId, string]> = {

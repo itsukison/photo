@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import Image from '@/components/ui/StudioImage';
 import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import s from '@/components/editorial/editorial.module.css';

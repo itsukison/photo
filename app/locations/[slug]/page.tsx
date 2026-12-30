@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import Image from 'next/image';
+import Image from '@/components/ui/StudioImage';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import Shibuya from './_shibuya/Shibuya';
@@ -17,6 +17,9 @@ import {
 } from '@/lib/seo';
 
 type Props = { params: Promise<{ slug: string }> };
+
+// Reject unknown URLs before a streaming loading boundary sends a 200.
+export const dynamicParams = false;
 
 export function generateStaticParams() {
   return LOCATION_SLUGS.map((slug) => ({ slug }));

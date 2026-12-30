@@ -1,6 +1,6 @@
 'use client';
 
-import Image from 'next/image';
+import Image from '@/components/ui/StudioImage';
 import { type CSSProperties, useRef, useState } from 'react';
 import s from './editorial.module.css';
 

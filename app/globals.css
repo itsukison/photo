@@ -2,6 +2,7 @@
 
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --color-skeleton: #ebebea;
   --color-page: #fcfcfc;
   --color-notion-bg: #ffffff;
   --color-notion-bg-hover: #f1f1f0;
@@ -49,10 +50,24 @@ body {
   margin-top: var(--mobile-section-gap);
 }
 
-/* Keep the server-rendered homepage usable without animation scripts. */
-@media (scripting: none) {
-  .site-preloader { display: none; }
-  .hero-photos { opacity: 1 !important; }
+/* Paint inside the final frame, including cropped, rotated and lazy images. */
+.skeleton, img[data-pending] {
+  background-color: var(--color-skeleton);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton, img[data-pending] {
+    animation: skeleton-pulse 1.6s ease-in-out infinite;
+  }
+
+  /* Off-screen lazy images can remain pending for the entire visit. */
+  img[data-pending] {
+    animation-iteration-count: 3;
+  }
+
+  @keyframes skeleton-pulse {
+    50% { background-color: var(--color-notion-bg-hover); }
+  }
 }
 
 @media (width < 64rem) {
