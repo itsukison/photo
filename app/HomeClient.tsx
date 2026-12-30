@@ -62,7 +62,7 @@ function DesktopLanding() {
 
           <motion.div
             style={{ opacity: heroOpacity, y: heroY }}
-            className="absolute inset-0 flex flex-col items-center justify-center px-6 pt-[96px]"
+            className="absolute inset-0 flex flex-col items-center justify-center px-6 pt-[96px] max-lg:justify-center-safe max-lg:pt-16"
           >
             <PhotoGallery animationDelay={1.8} />
           </motion.div>
@@ -161,6 +161,11 @@ function MobileLanding() {
   const [isNearCta, setIsNearCta] = useState(false);
 
   useEffect(() => {
+    // Cross-page links can hit the desktop gallery before the mobile layout mounts.
+    if (window.location.hash === '#plans') {
+      document.getElementById('plans')?.scrollIntoView();
+    }
+
     const onScroll = () => {
       setHasScrolledPastHero(window.scrollY > window.innerHeight * 0.7);
     };
@@ -190,8 +195,7 @@ function MobileLanding() {
     <main className="min-h-screen bg-[#fcfcfc] text-notion-text selection:bg-notion-text selection:text-white md:hidden">
       <Preloader />
 
-      <section className="relative min-h-[100svh] overflow-hidden flex flex-col justify-center px-4 pb-10 pt-[110px]">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[70svh] bg-[radial-gradient(circle_at_top,#d8d4ce_0%,rgba(252,252,252,0.15)_65%,transparent_95%)]" />
+      <section className="relative -mt-[env(safe-area-inset-top)] min-h-[100svh] overflow-hidden flex flex-col justify-center px-4 pb-10 pt-[calc(5rem+env(safe-area-inset-top))]">
         <p className="relative z-10 text-center text-[11px] font-semibold uppercase tracking-[0.24em] text-black/45">@ Studio ON · Tokyo</p>
         <h1 className="relative z-10 mx-auto mt-4 max-w-[16ch] text-center text-[clamp(2.25rem,10vw,3.8rem)] font-medium leading-[0.95] tracking-tight text-black">
           Cinematic Tokyo Photoshoots
@@ -223,10 +227,10 @@ function MobileLanding() {
         </div>
 
         <div className="relative z-10 mt-3 flex items-center justify-center gap-3">
-          <Link href="/book" className="mobile-touch-target inline-flex rounded-full bg-black px-6 text-sm font-medium text-white">
+          <Link href="/book" className="mobile-touch-target inline-flex rounded-full bg-black px-4 min-[360px]:px-6 text-sm font-medium text-white">
             Book a session
           </Link>
-          <Link href="#plans" className="mobile-touch-target inline-flex rounded-full border border-black/15 bg-white px-6 text-sm font-medium text-black">
+          <Link href="#plans" className="mobile-touch-target inline-flex rounded-full border border-black/15 bg-white px-4 min-[360px]:px-6 text-sm font-medium text-black">
             View portfolio
           </Link>
         </div>

@@ -2,6 +2,7 @@
 
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --color-page: #fcfcfc;
   --color-notion-bg: #ffffff;
   --color-notion-bg-hover: #f1f1f0;
   --color-notion-border: #e2e2e2;
@@ -14,7 +15,7 @@
 }
 
 body {
-  background-color: var(--color-notion-bg);
+  background-color: var(--color-page);
   color: var(--color-notion-text);
   font-family: var(--font-sans);
 }
@@ -52,4 +53,38 @@ body {
 @media (scripting: none) {
   .site-preloader { display: none; }
   .hero-photos { opacity: 1 !important; }
+}
+
+@media (width < 64rem) {
+  :root {
+    --mobile-header-height: calc(3.5rem + env(safe-area-inset-top));
+    scroll-padding-top: var(--mobile-header-height);
+  }
+
+  body {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .mobile-nav-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: var(--mobile-header-height);
+    padding: env(safe-area-inset-top) calc(.5rem + env(safe-area-inset-right)) 0 calc(1rem + env(safe-area-inset-left));
+  }
+
+  html:has(#mobile-menu[open]) {
+    overflow: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #mobile-menu[open] {
+    animation: reveal-nav 220ms ease-out;
+  }
+
+  @keyframes reveal-nav {
+    from { opacity: 0; transform: translateY(-12px); }
+  }
 }

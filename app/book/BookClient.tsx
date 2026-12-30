@@ -1346,33 +1346,22 @@ export default function BookPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#fcfcfc] pt-24 md:pt-32 pb-20 md:pb-24 text-black selection:bg-black selection:text-white">
+    <main className="min-h-screen bg-[#fcfcfc] pt-20 lg:pt-32 pb-20 md:pb-24 text-black selection:bg-black selection:text-white">
       <h1 className="sr-only">Book a Tokyo photoshoot</h1>
-      <div className="w-full h-1 bg-black/5 fixed top-0 left-0 z-40">
-        <motion.div
-          className="h-full bg-black"
-          initial={{ width: 0 }}
-          animate={{ width: `${((step + 1) / TOTAL_STEPS) * 100}%` }}
-          transition={{ duration: 0.3 }}
-        />
-      </div>
-
       <div className="w-full max-w-3xl mx-auto px-4 md:px-6">
-        <div className="mb-8 md:mb-12 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            {step > (user ? STEP_PLAN : STEP_AUTH) && (
-              <button onClick={prevStep} className="p-2.5 hover:bg-black/5 rounded-full transition-colors text-black">
-                <ChevronLeft size={20} />
-              </button>
-            )}
-            <div className="font-medium text-gray-500">
-              Step {step + 1} of {TOTAL_STEPS}
-            </div>
+        <header className={`max-lg:bg-page fixed inset-x-0 top-0 z-40 grid min-h-(--mobile-header-height) grid-cols-[1fr_auto_1fr] items-center pt-[env(safe-area-inset-top)] lg:static lg:flex lg:min-h-0 lg:gap-4 lg:pt-0 ${step === STEP_DATETIME ? 'lg:mb-8' : 'lg:mb-12'}`}>
+          {step > (user ? STEP_PLAN : STEP_AUTH) && (
+            <button aria-label="Previous step" onClick={prevStep} className="mobile-touch-target ml-[calc(.5rem+env(safe-area-inset-left))] w-11 justify-self-start rounded-full transition-colors hover:bg-black/5 lg:ml-0">
+              <ChevronLeft size={22} aria-hidden />
+            </button>
+          )}
+          <div aria-live="polite" className="col-start-2 text-sm font-medium lg:text-base lg:text-gray-500">
+            Step {step + 1} of {TOTAL_STEPS}
           </div>
-          <Link href="/" className="text-gray-500 hover:text-black text-sm font-medium transition-colors">
+          <Link href="/" className="mobile-touch-target mr-[calc(1rem+env(safe-area-inset-right))] min-w-11 justify-self-end text-sm font-medium text-black/70 transition-colors hover:text-black lg:mr-0 lg:ml-auto lg:text-gray-500">
             Cancel
           </Link>
-        </div>
+        </header>
 
         <div className="bg-[#fcfcfc]">
           <AnimatePresence mode="wait">
