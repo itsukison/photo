@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
+import { Suspense } from 'react';
+import SocialVisit from '@/components/SocialVisit';
 import { AuthProvider } from '@/lib/AuthContext';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
@@ -81,6 +83,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="antialiased" suppressHydrationWarning>
         <JsonLd data={studioJsonLd()} />
         <AuthProvider>
+          {process.env.SOCIAL_TRACKING === 'true' && <Suspense fallback={null}><SocialVisit /></Suspense>}
           <Navbar />
           <div className="flex flex-col min-h-screen">
             <div className="flex-1">{children}</div>

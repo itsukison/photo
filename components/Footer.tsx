@@ -156,6 +156,17 @@ export default function Footer() {
                 Est. {STUDIO.foundingDate} · @ Studio ON
               </div>
               <div className="md:text-right">
+                {process.env.SOCIAL_TRACKING === 'true' && (
+                  <details className="mb-2 text-xs leading-relaxed text-white/70">
+                    <summary className="cursor-pointer hover:text-white">Social link privacy</summary>
+                    <p className="mt-2">
+                      When you follow a tagged social link, we use a first-party cookie for up to 90 days
+                      to see which links lead to bookings. We may connect visits to your account when you
+                      sign in and save the source with your booking. We honor Global Privacy Control and
+                      Do Not Track. You can book with tracking disabled.
+                    </p>
+                  </details>
+                )}
                 <Link href="/commercial-law" className="text-xs uppercase tracking-[0.14em] text-white/45 hover:text-white transition-colors">
                   特定商取引法に基づく表記
                 </Link>

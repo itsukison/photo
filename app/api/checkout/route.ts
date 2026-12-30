@@ -10,6 +10,7 @@ import { stripe } from '@/lib/stripe';
 // The Stripe SDK re-exports Checkout.SessionCreateParams as a type alias rather
 // than a namespace, so nested members like `SessionCreateParams.LineItem` aren't
 // directly reachable. We let TypeScript infer line items from the create call.
+import { recordCheckout } from '@/lib/social.server';
 import { getUserSupabase } from '@/lib/supabase-server';
 import { findPlanBySlug } from '@/lib/plans';
 
@@ -175,6 +176,7 @@ export async function POST(req: NextRequest) {
     // Swallow unused var warning without silencing real errors.
   }
 
+  recordCheckout(req, booking.id, userData.user.id);
   return NextResponse.json({
     bookingId: booking.id,
     reference: booking.reference,

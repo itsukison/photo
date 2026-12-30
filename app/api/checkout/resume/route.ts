@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type Stripe from 'stripe';
 import { stripe } from '@/lib/stripe';
+import { recordCheckout } from '@/lib/social.server';
 import { getUserSupabase } from '@/lib/supabase-server';
 
 export const runtime = 'nodejs';
@@ -122,6 +123,7 @@ export async function POST(req: NextRequest) {
     return errorResponse(msg, 500);
   }
 
+  recordCheckout(req, bookingRow.id, userData.user.id);
   return NextResponse.json({
     bookingId: bookingRow.id,
     reference: bookingRow.reference,
