@@ -12,41 +12,37 @@ const TESTIMONIALS = [
     quote: 'I’m usually camera-shy, but this felt so natural. I didn’t know I could look that confident in photos.',
     name: 'Sarah Jenkins',
     avatar: '/testimonials/avatar-coast.webp',
-    backdrop: '/testimonials/crossing.webp',
-    crop: 'origin-top-right scale-[2.4]',
+    backdrop: '/testimonials/crossing-billboards.webp',
     base: 'bg-[#254c40]',
-    tint: 'from-[#0e342c]/90 via-[#24503e]/50 to-[#0a261e]/90',
+    tint: 'from-[#0e342c]/95 via-[#24503e]/55 via-60% to-[#0a261e]/90',
   },
   {
     index: '02',
-    image: '/testimonials/crossing.webp',
-    alt: 'Two friends laughing at Shibuya Crossing',
+    image: '/testimonials/shibuya-lanterns.webp',
+    alt: 'A woman winking and reaching toward the fisheye lens under a red lantern in Shibuya',
   },
   {
     index: '03',
     quote: 'I’ve done shoots in New York and LA, but I’ve never had photos come out looking this cinematic.',
     name: 'Marcus Bell',
     avatar: '/testimonials/avatar-camera.webp',
-    backdrop: '/testimonials/neon-sign.webp',
-    crop: 'origin-top-left scale-[2.1] -translate-y-[28%]',
+    backdrop: '/testimonials/neon-detail.webp',
     base: 'bg-[#9c431c]',
-    tint: 'from-[#783005]/95 via-[#b14308]/50 to-[#4b1b07]/90',
+    tint: 'from-[#712b05]/95 via-[#9a3706]/60 via-60% to-[#4b1b07]/90',
   },
   {
     index: '04',
     quote: 'Finally, photos that don’t look forced. I’m obsessed with how these turned out!',
     name: 'Emily Thompson',
     avatar: '/testimonials/avatar-sunset.webp',
-    backdrop: '/testimonials/vending-lights.webp',
-    crop: 'origin-top-right scale-[3.1] -translate-y-[64%]',
+    backdrop: '/testimonials/shibuya-night.webp',
     base: 'bg-[#213f58]',
-    tint: 'from-[#0c263f]/95 via-[#184883]/30 to-[#0a162e]/90',
+    tint: 'from-[#0c263f]/95 via-[#184883]/48 via-60% to-[#0a162e]/90',
   },
   {
     index: '05',
-    image: '/testimonials/neon.webp',
-    position: 'object-[center_28%]',
-    alt: 'Friends posing back to back under a red neon sign in Tokyo',
+    image: '/testimonials/shibuya-shades.webp',
+    alt: 'A man in a leather jacket lowering his sunglasses at Shibuya Crossing',
   },
 ] as const;
 
@@ -60,21 +56,20 @@ function CardContent({ card }: { card: Card }) {
         alt={card.alt}
         fill
         unoptimized
-        className={cn('object-cover', 'position' in card && card.position)}
+        className="object-cover"
       />
     );
   }
 
   return (
     <>
-      {/* Only the street lights at the top of each photo show behind the text. */}
       <div aria-hidden="true" className={cn('absolute inset-0 isolate overflow-hidden', card.base)}>
         <Image
           src={card.backdrop}
           alt=""
           unoptimized
           fill
-          className={cn('object-cover object-top mix-blend-luminosity opacity-55 blur-[0.75px]', card.crop)}
+          className="object-cover mix-blend-luminosity opacity-55"
         />
         <div className={cn('absolute inset-0 bg-linear-to-b', card.tint)} />
       </div>
